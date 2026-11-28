@@ -333,6 +333,9 @@ local function generalSection()
 			row("icebox-field", "Ice Box",
 				"Park worktrees you're not working on at the bottom of their project. Off shows parked worktrees in place and hides the 🧊 button; they stay parked for when you turn it back on.",
 				ui.node("switch", { key = "icebox", on = prefs.icebox })),
+			row("branches-field", "Delete merged branches",
+				"Delete worktree also deletes the worktree's branch when Worktrunk finds it merged into the default branch. Unmerged branches are always kept.",
+				ui.node("switch", { key = "deleteBranches", on = prefs.deleteBranches })),
 		}),
 	}
 end
@@ -574,6 +577,8 @@ tern.block.define("settings", {
 		if ev.ev == "change" then
 			if string.match(id, "%.icebox$") then
 				Prefs.set("icebox", ev.value == true)
+			elseif string.match(id, "%.deleteBranches$") then
+				Prefs.set("deleteBranches", ev.value == true)
 			elseif project and string.match(id, "%.base$") and type(ev.value) == "string" then
 				local name = ev.value
 				updateProject(project, function(record) record.base = name end)

@@ -2,6 +2,12 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.7.0 (2026-11-27)
+
+### Added
+
+- **Delete merged branches** in Settings › General, off by default. On, **Delete worktree** also deletes the worktree's branch when Worktrunk finds it merged into the default branch; unmerged branches are still kept
+
 ## 2.6.3 (2026-11-20)
 
 ### Fixed

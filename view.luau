@@ -124,6 +124,7 @@ local CONFIRMATIONS = {
 		title = "Delete worktree with uncommitted changes?", confirm = "Force delete", keep = "Keep this worktree and session",
 		icon = "trash", tone = "error", variant = "danger",
 		detail = "Force deleting removes these changes and the directory's ignored files for good. Keeps Git branches and commits. Its session closes after successful removal. Stop file-writing tasks first.",
+		detailDeleteBranches = "Force deleting removes these changes and the directory's ignored files for good. Keeps commits, and the branch unless it's merged. Its session closes after successful removal. Stop file-writing tasks first.",
 	},
 	["remove-project"] = {
 		title = "Remove project?", confirm = "Remove project", keep = "Keep this project",
@@ -147,6 +148,7 @@ local CONFIRMATIONS = {
 		title = "Delete worktree and its sub-worktrees?", confirm = "Delete only this", keep = "Keep everything",
 		confirmAll = "Delete all", icon = "trash", tone = "error", variant = "default",
 		detail = "Delete all also removes each sub-worktree without uncommitted changes; one with changes is kept. Kept sub-worktrees, or all of them with Delete only this, move to the top level. Branches are always kept, and this worktree still asks before losing uncommitted changes.",
+		detailDeleteBranches = "Delete all also removes each sub-worktree without uncommitted changes; one with changes is kept. Kept sub-worktrees, or all of them with Delete only this, move to the top level. Merged branches are deleted too, unmerged ones kept, and this worktree still asks before losing uncommitted changes.",
 	},
 }
 
@@ -500,8 +502,9 @@ local function worktreeNode(worktree, activePath)
 	}, children)
 end
 
-local function confirmationNode(request)
+local function confirmationNode(request, deleteBranches)
 	local copy = CONFIRMATIONS[request.kind]
+	local detail = if deleteBranches and copy.detailDeleteBranches then copy.detailDeleteBranches else copy.detail
 	local body = {}
 	if copy.subject then
 		-- "Repository: `name`": what the choice applies to, named like code.
@@ -537,7 +540,7 @@ local function confirmationNode(request)
 		}))
 	end
 	table.insert(body, ui.node("text", {
-		key = "detail", role = if copy.points then "overseer.footnote" else nil, spans = { ui.span(copy.detail, "muted") },
+		key = "detail", role = if copy.points then "overseer.footnote" else nil, spans = { ui.span(detail, "muted") },
 	}))
 	local buttons = { button("cancel", "Cancel", "cancel=" .. request.id, { variant = "quiet", title = copy.keep }) }
 	table.insert(buttons, button("confirm", copy.confirm, "confirm=" .. request.id, {
@@ -660,7 +663,7 @@ function View.render(model)
 		ui.node("row", { key = "header", role = "overseer.header" }, header),
 	}
 	if model.confirmation then
-		table.insert(children, confirmationNode(model.confirmation))
+		table.insert(children, confirmationNode(model.confirmation, model.deleteBranches))
 	end
 	-- A toast with a button. A new key is a new toast; Tern shows it on its first draw.
 	if model.notice then
