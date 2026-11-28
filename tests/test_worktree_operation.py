@@ -157,6 +157,29 @@ class WorktreeOperationTests(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", branch), head)
         self.assertEqual((self.repo / "tracked.txt").read_text(), "original\n")
 
+    def test_removal_with_branch_deletes_merged_branch_and_keeps_unmerged(self):
+        merged_path, merged = self.worktree("merged-branch")
+        result = self.operation("remove-with-branch", merged_path, merged)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(merged_path.exists())
+        self.assertEqual(self.git("branch", "--list", merged), "")
+        path, branch = self.worktree()
+        (path / "tracked.txt").write_text("unmerged work\n")
+        self.git("commit", "-am", "unmerged", cwd=path)
+        commit = self.git("rev-parse", "HEAD", cwd=path)
+        result = self.operation("remove-with-branch", path, branch)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(path.exists())
+        self.assertEqual(self.git("rev-parse", branch), commit)
+
+    def test_forced_removal_with_branch_deletes_merged_branch(self):
+        path, branch = self.worktree("merged-branch")
+        (path / "untracked.txt").write_text("unsaved work\n")
+        result = self.operation("force-remove-with-branch", path, branch)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(path.exists())
+        self.assertEqual(self.git("branch", "--list", branch), "")
+
     def test_forced_removal_still_refuses_primary_checkout_and_changed_branch(self):
         (self.repo / "tracked.txt").write_text("primary edit\n")
         result = self.operation("force-remove", self.repo, "master")

@@ -7,6 +7,8 @@ local M = {}
 M.DEFAULTS = {
 	-- Off hides the Ice Box everywhere; parked marks are kept for turning it back on.
 	icebox = true,
+	-- On, Delete worktree also deletes the worktree's branch once it's merged.
+	deleteBranches = false,
 }
 
 local function stored()

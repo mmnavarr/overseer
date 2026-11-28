@@ -628,11 +628,13 @@ function M.creation_command(project, branch, receipt)
 end
 
 -- `force` removes uncommitted and untracked files too; only after you confirmed them.
-function M.removal_command(project, worktree, receipt, force)
+-- `deleteBranch` lets Worktrunk delete the branch too, only if it's merged.
+function M.removal_command(project, worktree, receipt, force, deleteBranch)
 	if worktree.is_main or worktree.path == project.path then
 		error("The primary checkout cannot be deleted.", 0)
 	end
-	return operation_command(if force then "force-remove" else "remove", project, worktree.path, worktree.branch or "", receipt)
+	local mode = (if force then "force-remove" else "remove") .. (if deleteBranch then "-with-branch" else "")
+	return operation_command(mode, project, worktree.path, worktree.branch or "", receipt)
 end
 
 -- "git@github.com:owner/repo.git", "https://github.com/owner/repo", "ssh://git@github.com/owner/repo.git"

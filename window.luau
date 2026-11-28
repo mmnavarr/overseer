@@ -455,7 +455,8 @@ local function model(cx)
 	local sessions = sessionsById(cx)
 	local names = records("worktree-names")
 	local bindings, jobs = records("sessions"), records("jobs")
-	local iceboxOn = Prefs.get().icebox
+	local prefs = Prefs.get()
+	local iceboxOn = prefs.icebox
 	-- Ice Box off: parked worktrees show in place; their marks stay for turning it back on.
 	local icebox = if iceboxOn then records("icebox") else {}
 	local showIcebox = tern.kv.get("show-icebox") ~= false
@@ -485,6 +486,7 @@ local function model(cx)
 	local result = {
 		projects = {}, collapsed = collapsed, confirmation = confirmation,
 		showIcebox = showIcebox, iceboxEnabled = iceboxOn, refreshing = spinning ~= nil,
+		deleteBranches = prefs.deleteBranches,
 		-- A newer Overseer this copy can update to: the header's Update button.
 		update = if newer then { latest = newer, installed = update.installed } else nil,
 		-- Kept a little past the toast's own 5.2 s, then dropped from the view.
@@ -1977,7 +1979,8 @@ local function beginRemoval(cx, request)
 		end
 		local jobId = token()
 		local receipt = tern.plugin.data .. "/removal-" .. jobId .. ".status"
-		local ready, command = pcall(wt.removal_command, project, worktree, receipt, force)
+		local deleteBranch = Prefs.get().deleteBranches
+		local ready, command = pcall(wt.removal_command, project, worktree, receipt, force, deleteBranch)
 		if not ready then failed(nextCx, command); return end
 		-- Like creation, the output tab opens in the background; you stay put.
 		local terminal = nextCx.layout:new_tab({ cwd = project.path, command = command }, { focus = false })
@@ -1998,8 +2001,11 @@ local function beginRemoval(cx, request)
 		}
 		tern.kv.set("jobs", jobs)
 		watchJob(jobId, jobs[jobId])
+		local detail = {}
+		if force then table.insert(detail, "forced") end
+		if deleteBranch then table.insert(detail, "deletes branch if merged") end
 		oplog.write("info", { op = "remove", event = "started", project = project.name, branch = worktree.branch,
-			path = worktree.path, detail = if force then "forced" else nil })
+			path = worktree.path, detail = if #detail > 0 then table.concat(detail, ", ") else nil })
 		removalChecks[request.path] = nil
 		if confirmation == request then confirmation = nil end
 		nextCx:toast("info", "Deleting worktree", notificationLabel(request.label))

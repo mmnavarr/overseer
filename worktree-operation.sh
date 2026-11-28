@@ -15,7 +15,7 @@ option=$5
 receipt=$6
 case "$mode" in
     create) label='Worktree creation' ;;
-    remove|force-remove) label='Worktree removal' ;;
+    remove|force-remove|remove-with-branch|force-remove-with-branch) label='Worktree removal' ;;
     *) printf 'Unknown operation: %s\n' "$mode" >&2; exit 64 ;;
 esac
 recorded=0
@@ -72,8 +72,13 @@ remove_worktree() {
     # Recheck identity (and, unless forced, cleanliness) immediately before
     # handing off to wt. Use an absolute path, not a branch shortcut that could
     # target another tree. force-remove runs only after you confirmed the
-    # worktree's uncommitted changes in Overseer.
-    local force=$1 root common target_common git_dir branch changes
+    # worktree's uncommitted changes in Overseer. Without --no-delete-branch,
+    # wt deletes the branch only when it's merged; unmerged branches stay.
+    local force=$1 keep_branch=$2 root common target_common git_dir branch changes
+    local args=(--foreground)
+    if [ "$keep_branch" = yes ]; then
+        args+=(--no-delete-branch)
+    fi
     root=$(git -C "$target" rev-parse --show-toplevel) || return 1
     common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir) || return 1
     target_common=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir) || return 1
@@ -93,10 +98,10 @@ remove_worktree() {
             printf 'Refusing removal: worktree has uncommitted or untracked files.\n' >&2
             return 1
         fi
-        "$wt" -C "$repo" remove --foreground --no-delete-branch -- "$target"
     else
-        "$wt" -C "$repo" remove --foreground --no-delete-branch --force -- "$target"
+        args+=(--force)
     fi
+    "$wt" -C "$repo" remove "${args[@]}" -- "$target"
     local status=$?
     if [ "$status" -eq 0 ] && [ -e "$target" ]; then
         printf 'Removal returned success but the worktree path still exists.\n' >&2
@@ -107,13 +112,13 @@ remove_worktree() {
 
 # No pipeline, substitution, redirection, backgrounding, --yes or --no-hooks:
 # project/user hooks see the original terminal and retain approval prompts.
-if [ "$mode" = create ]; then
-    "$wt" -C "$repo" switch --create --base "$option" --no-cd "$target"
-elif [ "$mode" = force-remove ]; then
-    remove_worktree yes
-else
-    remove_worktree no
-fi
+case "$mode" in
+    create) "$wt" -C "$repo" switch --create --base "$option" --no-cd "$target" ;;
+    remove) remove_worktree no yes ;;
+    force-remove) remove_worktree yes yes ;;
+    remove-with-branch) remove_worktree no no ;;
+    force-remove-with-branch) remove_worktree yes no ;;
+esac
 status=$?
 record_status "$status"
 printf '\n%s command completed; review output above\n' "$label"
