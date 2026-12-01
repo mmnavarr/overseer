@@ -1896,42 +1896,94 @@ local function requestCoordination(cx, id)
 	redraw(cx)
 end
 
--- Open PR outline canvases by "<project id>#<number>": asking again focuses the open one.
-local outlines = {}
+-- Visualize PR runs and pages by "<project id>#<number>": the progress canvas
+-- while it works, then the page's browser pane. Asking again focuses either.
+local diagrams = {}
 
-local function setOutline(cx, pane, md)
+local function setCanvas(cx, pane, md)
 	local ok, err = pcall(function() cx.canvas:set(pane, { md = md }) end)
 	if not ok then report(cx, err, "Visualize PR failed") end
 end
 
--- A read-only outline of the worktree's pull request in a canvas tab. Nothing on
--- GitHub or in the checkout changes; see visualize.luau.
+local function fileUrl(path)
+	return "file://" .. (string.gsub(path, "[^%w%-%._~/]", function(c) return string.format("%%%02X", string.byte(c)) end))
+end
+
+local function paneOpen(cx, id)
+	for _, pane in cx.session:panes() do
+		if pane.pane == id then return true end
+	end
+	return false
+end
+
+-- `cx:open` puts a URL in a browser split beside the focused pane whatever
+-- `how` says, so the new browser pane moves to a new tab (the panel follows it
+-- there). Returns that pane.
+local function openInTab(cx, url)
+	local before = {}
+	for _, pane in cx.session:panes() do before[pane.pane] = true end
+	cx:open(url, "tab")
+	for _, pane in cx.session:panes() do
+		if not before[pane.pane] and pane.kind == "browser" then
+			cx.layout:move_to_new_tab(pane.pane)
+			return pane.pane
+		end
+	end
+	return nil
+end
+
+-- PR Lens diagrams of the worktree's pull request, on a local page in a tab of
+-- its own. Nothing on GitHub or in the checkout changes; see visualize.luau.
 local function visualizePr(cx, path)
 	local project, worktree = findWorktree(path)
 	local entry = project and cache[project.id]
 	local pr = entry and entry.prs and worktree.branch and entry.prs[worktree.branch]
 	if not pr then report(cx, "No pull request found. Refresh Projects."); return end
 	local key = project.id .. "#" .. tostring(pr.number)
-	if outlines[key] and cx.canvas:get(outlines[key]) then cx.layout:focus(outlines[key]); return end
-	local heading = "# PR #" .. tostring(pr.number) .. "\n\n"
+	if diagrams[key] and paneOpen(cx, diagrams[key]) then cx.layout:focus(diagrams[key]); return end
+	local heading = "# PR #" .. tostring(pr.number) .. " · PR Lens\n\n"
 	local pane, err = cx.canvas:open({
-		title = "PR #" .. tostring(pr.number) .. " · Visual outline",
-		about = "Read-only visual outline of pull request #" .. tostring(pr.number) .. " (" .. pr.url
-			.. "), drafted by omp from its diff. Nothing on GitHub changes.",
-		md = heading .. "Reading the pull request and drafting its outline with omp. This usually takes a minute or two; nothing on GitHub changes.",
+		title = "PR #" .. tostring(pr.number) .. " · PR Lens",
+		about = "Read-only PR Lens diagrams of pull request #" .. tostring(pr.number) .. " (" .. pr.url
+			.. "), drafted by omp from its diff and drawn on this Mac. Nothing on GitHub changes and nothing is published.",
+		md = heading .. "Reading the pull request…",
 		how = "tab",
 	})
 	if not pane then report(cx, err or "Could not open a canvas.", "Visualize PR failed"); return end
-	outlines[key] = pane
+	diagrams[key] = pane
 	local ticket = ticketFor(project, worktree)
-	visualize.outline(project, worktree, pr.number, ticket and ticket.url, function(md, outlineErr, nextCx)
-		if not nextCx or not nextCx.canvas:get(pane) then return end
-		if md then
-			setOutline(nextCx, pane, md)
-		else
-			tern.log.warn("Visualize PR #" .. tostring(pr.number) .. " failed: " .. tostring(outlineErr))
-			setOutline(nextCx, pane, heading .. "Couldn't draft the outline.\n\n```text\n" .. tostring(outlineErr) .. "\n```")
+	visualize.diagrams(project, worktree, pr.number, ticket and ticket.url, function(text, nextCx)
+		if nextCx and nextCx.canvas:get(pane) then
+			setCanvas(nextCx, pane, heading .. text .. "\n\nNothing on GitHub changes and nothing is published.")
 		end
+	end, function(index, failure, nextCx)
+		if not nextCx or not nextCx.canvas:get(pane) then return end
+		if not index then
+			tern.log.warn("Visualize PR #" .. tostring(pr.number) .. " failed: " .. tostring(failure))
+			setCanvas(nextCx, pane, heading .. "Couldn't draw the diagrams.\n\n```text\n" .. tostring(failure) .. "\n```")
+			return
+		end
+		-- `cx:open` shows a file:// URL in Tern's editor, so the page goes in a
+		-- browser block in the progress canvas's place, which then closes,
+		-- leaving the page alone in its tab.
+		local ok, call = pcall(function()
+			return nextCx.browser:call({ op = "open", owner = pane, url = fileUrl(index), how = "over" })
+		end)
+		local function unopened(openCx, why)
+			setCanvas(openCx, pane, heading .. "The diagrams are drawn, but the page didn't open (" .. tostring(why)
+				.. "). It's at `" .. index .. "`.")
+		end
+		if not ok then unopened(nextCx, call); return end
+		call:next(function(result, callErr, openCx)
+			openCx = openCx or nextCx
+			local block = result and result.ok and result.ok.block
+			if not block then
+				unopened(openCx, callErr or (result and result.error and result.error.message) or "no browser")
+				return
+			end
+			diagrams[key] = block
+			if openCx.canvas:get(pane) then openCx.layout:close(pane) end
+		end)
 	end)
 end
 
@@ -2793,20 +2845,10 @@ tern.carly.context(function()
 	return "Overseer creates Linear-ticket worktrees with ticket_worktree. " .. projectNames()
 end)
 
--- Ticket and pull request links open in a tab of their own. `cx:open` puts a
--- URL in a browser split beside the focused pane whatever `how` says, so the
--- new browser pane moves to a new tab (the panel follows it there).
+-- Ticket and pull request links open in a tab of their own.
 local function openLink(cx, url)
 	if type(url) ~= "string" or not url:match("^https://") then return end
-	local before = {}
-	for _, pane in cx.session:panes() do before[pane.pane] = true end
-	cx:open(url, "tab")
-	for _, pane in cx.session:panes() do
-		if not before[pane.pane] and pane.kind == "browser" then
-			cx.layout:move_to_new_tab(pane.pane)
-			return
-		end
-	end
+	openInTab(cx, url)
 end
 
 -- Open on the Worktree created toast: the job knew only the branch

@@ -12,7 +12,7 @@
 One panel for every branch you have in flight: its worktree, its agents, its pull request and its ticket.<br>
 Click a row and you're in that branch's own workspace.
 
-<img src="docs/images/tour.png" alt="A tour of Overseer: the Projects panel with an agent asking a question, sub-worktrees folding and unfolding, a sub-worktree's agent at work, the right-click menu, and a Visualize PR outline" width="900">
+<img src="docs/images/tour.png" alt="A tour of Overseer: the Projects panel with an agent asking a question, sub-worktrees folding and unfolding, a sub-worktree's agent at work, the right-click menu, and Visualize PR" width="900">
 
 </div>
 
@@ -25,7 +25,7 @@ Running five agents on five branches means five checkouts, a pile of terminals, 
 - **Sub-worktrees.** When an agent splits a task into one branch per fix, the fixes nest under the task, and their agents keep each other informed.
 - **PRs and tickets on the row.** GitHub PR state and the Linear ticket, one click away.
 - **Quiet worktrees.** Creation and deletion run through [Worktrunk](https://worktrunk.dev) in the background, hooks and all.
-- **Visualize PR.** Turns a pull request into a diagram-first outline for review.
+- **Visualize PR.** Draws a pull request with [PR Lens](https://prlens.dev): architecture, data flow and a walkthrough, for review.
 
 ### Works with your agents
 
@@ -106,9 +106,7 @@ Turn on **agent coordination** from a project's right-click menu and their agent
 
 ## Visualize a PR
 
-<img src="docs/images/visualize-pr.png" alt="A Visualize PR outline: why the change exists, things to note, and a sequence diagram of the change" width="900">
-
-Right-click a worktree with a pull request → **Visualize PR**. It's read-only: the agent writing the outline can't push, comment or edit anything.
+Right-click a worktree with a pull request → **Visualize PR**. omp draws the PR with [PR Lens](https://prlens.dev) on your Mac and opens the diagrams in a browser tab: an architecture view, a data flow when there's a sequence to follow, and a walkthrough. It's read-only: the agent can't push, comment or edit anything, and nothing is published.
 
 ## How it works
 
@@ -140,4 +138,4 @@ Bug reports and pull requests are welcome. Please [open an issue](https://github
 
 ## Credits
 
-Built on [Tern](https://docs.stencil.so/tern/), [Worktrunk](https://worktrunk.dev) and [omp](https://omp.sh). PR icons from [Primer Octicons](https://primer.style/octicons/); Visualize PR follows [humanlayer/skills](https://github.com/humanlayer/skills)' visual-pr skill; the ticket icon is [Linear's logo mark](https://linear.app/brand), a trademark of Linear Orbit, Inc. See [CHANGELOG.md](CHANGELOG.md) for releases and [LICENSE](LICENSE) (MIT).
+Built on [Tern](https://docs.stencil.so/tern/), [Worktrunk](https://worktrunk.dev) and [omp](https://omp.sh). PR icons from [Primer Octicons](https://primer.style/octicons/); Visualize PR draws with [PR Lens](https://prlens.dev); the ticket icon is [Linear's logo mark](https://linear.app/brand), a trademark of Linear Orbit, Inc. See [CHANGELOG.md](CHANGELOG.md) for releases and [LICENSE](LICENSE) (MIT).

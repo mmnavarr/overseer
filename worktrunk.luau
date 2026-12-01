@@ -715,7 +715,7 @@ end
 
 M.find_executable = find_executable
 
-local SNAPSHOT_FIELDS = "number,title,body,url,state,baseRefName,headRefName,headRefOid,author,files"
+local SNAPSHOT_FIELDS = "number,title,body,url,state,baseRefName,baseRefOid,headRefName,headRefOid,author,files"
 
 -- Reads one pull request's metadata straight from GitHub (so merged PRs whose
 -- branch was deleted still work). Read-only. done(meta with .repo = "owner/name", err, cx)

@@ -2,6 +2,12 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.9.0 (2026-12-01)
+
+### Changed
+
+- **Visualize PR** draws the pull request with [PR Lens](https://prlens.dev) instead of writing a Markdown outline: an architecture view with the unchanged code around the change, a data flow when there's a sequence to follow, and a walkthrough. omp writes the diagrams' description from the PR's diff, the PR Lens CLI checks and draws it on your Mac, and the page opens in a browser tab. Nothing is published, and nothing new to install: omp runs the CLI itself
+
 ## 2.8.0 (2026-12-01)
 
 ### Added

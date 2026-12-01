@@ -9,7 +9,7 @@ Contents: [Runtime model](#runtime-model) · [The 50 ms rule](#the-50-ms-rule-re
 Overseer is a Tern plugin written in Luau. `plugin.toml` declares two entry points:
 
 - `host.luau` runs in Tern's host and renders the `overseer.new-worktree` block: the New worktree page, in a tab of its own, for New worktree and Create sub-worktree. `input.luau` is its Unicode-aware text editing. It also loads `settings.luau`, the `overseer.settings` block: the Settings tab.
-- `window.luau` runs once per Tern window. It owns the Projects panel (a canvas that follows you between tabs), event hooks, the background job tracker, coordination relays, the operation log, the Carly export, and Visualize PR canvases.
+- `window.luau` runs once per Tern window. It owns the Projects panel (a canvas that follows you between tabs), event hooks, the background job tracker, coordination relays, the operation log, the Carly export, and Visualize PR's progress canvas and page.
 
 Three pieces run inside omp, not Tern, and share only Git config and files in the repository's Git directory with the plugin. They make up `omp/`, the omp plugin package `overseer-omp`: `omp/overseer-rails/index.ts` (a TypeScript omp extension, declared in `omp/package.json`), `omp/rules/overseer-worktrees.md` (an omp TTSR rule) and `omp/skills/overseer-subworktree/` (a skill whose script is plain Bash). `omplink.luau` links the package into omp on every load (`omp plugin link`), so agents reach the script at the stable `~/.omp/plugins/node_modules/overseer-omp/skills/overseer-subworktree/overseer-subworktree` wherever Tern installed the plugin. It re-links only when the link leads elsewhere, keeps a disabled package disabled, and then removes the old hand-made `~/.omp/agent` symlinks, only those pointing into an Overseer checkout.
 
@@ -36,15 +36,15 @@ When debugging an overrun, read the log: `exceeded its budget; paused … hook="
 
 | File | What lives there |
 |---|---|
-| `window.luau` | Project registry, model building (`model`), drawing (`draw`/`redraw`), the following panel (`slot`, `pin`, `follow`, `followSoon`, `togglePanel`), session binding (`ensureSession`, `openWorktree`), the New worktree page's tab and links (`openNewWorktree`, `closePage`, `createFromPage`), Rename's prompt, background jobs (`launchCreation`, `watchJob`, `checkJobs`, `jobFinished`), ticket links (`ticketOf`, `ticketFor`), Linear workspace lookup, Visualize PR canvases, the Carly export, hooks and the 750 ms `tick`. |
+| `window.luau` | Project registry, model building (`model`), drawing (`draw`/`redraw`), the following panel (`slot`, `pin`, `follow`, `followSoon`, `togglePanel`), session binding (`ensureSession`, `openWorktree`), the New worktree page's tab and links (`openNewWorktree`, `closePage`, `createFromPage`), Rename's prompt, background jobs (`launchCreation`, `watchJob`, `checkJobs`, `jobFinished`), ticket links (`ticketOf`, `ticketFor`), Linear workspace lookup, Visualize PR (`visualizePr`: progress canvas, then the page in a browser block), the Carly export, hooks and the 750 ms `tick`. |
 | `budget.luau` | Living with the 50 ms rule: `later` (labelled timer callbacks), `process` and `fetch` (process and fetch results with logged errors), and `describe` (the log line for a `budget` event). |
 | `worktrunk.luau` | Every external command: `wt list`, validation, the creation and removal command lines, `git` status, `gh pr list`/`gh pr view`/`gh pr diff`, `linear auth whoami`. Commands are argv arrays started by `spawn`; `find_executable` checks Homebrew, `/usr/local/bin`, `~/.bun/bin` and `~/.local/bin`. |
-| `visualize.luau` | Visualize PR: prompt, read-only omp invocation, output extraction, cache. |
+| `visualize.luau` | Visualize PR: the prompt, the read-only omp run, the PR Lens CLI's validate and render (pinned version, run by omp's own Bun), the local page and its cache. |
 | `view.luau` | Pure render: model → Tern UI node tree (rows, badges, tab rows, confirm strips, menus, the notice toast), and the operation log's table (`operationLog`). Actions are Tern's own kinds (`button`, `buttons`, `badge`, `card`, `empty`, `shimmer`, `toast`, `table`, menu rows); no HTML buttons. Its local `ui` builds `node`, `el`, `button` and `card` as plain `{k, p, c}` tables, the shape `tern.ui`'s return, without `tern.ui.node`'s per-call subtree conversion ([the 50 ms rule](#the-50-ms-rule-read-this-first)); row keys' hex paths are cached. |
 | `worktree-operation.sh` | The helper that runs `wt switch --create` / `wt remove` in a visible terminal and writes an atomic completion receipt. |
 | `host.luau`, `input.luau` | The New worktree page block and its text input. |
 | `styles.css`, `icons.css` | Panel layout and status marks only: Tern's kinds draw buttons, badges, cards and menus themselves. The canvas has no `font` prop, so `styles.css` sets the panel in the UI face (`--sans`) and branches and paths back in `--mono`. `icons.css` is **generated** by `icons/generate-css.py` (plugin stylesheets can't load files, so icons are embedded as data URIs). |
-| `skills/visual-pr/` | HumanLayer's visual-pr skill, vendored unchanged (MIT). |
+| `skills/pr-lens/` | The pr-lens skill, vendored unchanged: its rules and references are what omp reads to write the graph document. |
 | `omp/package.json` | Makes `omp/` the omp plugin package `overseer-omp`; declares the extension. Keep its `version` in step with `plugin.toml`. |
 | `omp/skills/overseer-subworktree/` | The omp skill and script for creating worktrees: sub-worktrees of the worktree the script runs in (optionally with a brief for their own session), top-level ones otherwise. |
 | `omp/rules/overseer-worktrees.md` | The omp TTSR rule that redirects raw worktree-creating commands to that skill. |
@@ -79,9 +79,9 @@ Beside the kv store, `ops.log` in the plugin data directory is the operation log
 
 Shared with agents through Git config (Worktrunk's per-branch variables): `overseer-parent` (sub-worktree links) and `overseer-lead` (the pane id of a worktree's overseer session).
 
-Files under `tern.plugin.data`: `creation-<id>.status` and `removal-<id>.status` receipts written by the helper, and the `visual-pr/<project>-<pr>-<headsha>.md` outline cache.
+Files under `tern.plugin.data`: `creation-<id>.status` and `removal-<id>.status` receipts written by the helper, and the Visualize PR pages, `pr-lens/<project>-<pr>-<headsha>/` (`index.html`, the SVGs, `manifest.json`, `drawn.graph.json`), with a `.work` directory beside each while it's being made.
 
-In-memory only: the per-project `cache` (worktrees, PRs, gone paths with open sessions, loading/error flags), `rendered` signatures per panel pane, the panel's pane and last tab, the Linear default workspace, open outline canvases.
+In-memory only: the per-project `cache` (worktrees, PRs, gone paths with open sessions, loading/error flags), `rendered` signatures per panel pane, the panel's pane and last tab, the Linear default workspace, each PR's Visualize PR canvas or page (`diagrams`).
 
 ## Flows
 
@@ -123,7 +123,7 @@ Kept in kv `rails` (times are `os.time()` seconds): `queue`, `unread`, `sentAt`,
 
 **Ticket links.** `ticketOf` takes the first uppercase `ABC-123` in the branch (`%f[%w](%u[%u%d]*%-%d+)%f[%W]`), so `chore/stage-1` doesn't count. The workspace is `project.linear`, else the slug from `linear auth whoami` (looked up once; ↻ retries a failure). URL: `https://linear.app/<workspace>/issue/<id>`.
 
-**Visualize PR.** `wt.pull_request_meta` (`gh pr view --json …`) and `wt.pull_request_diff` (`gh pr diff > file`) write the PR into a temp dir under plugin data. Then `omp -p --no-session --no-extensions --no-skills --no-title --tools=read,grep,glob "<prompt>"` runs in the worktree with a 10-minute timeout. Its stdout from the first Markdown heading becomes the canvas. The read-only guarantee is the tool allow-list. Keep it that way: never add shell, edit or write tools, and never let it call `gh`.
+**Visualize PR.** `visualize.diagrams`: `wt.pull_request_meta` (`gh pr view --json …`, with base and head commits) and `wt.pull_request_diff` (`gh pr diff > file`) write the PR into `pr-lens/<key>.work/`. `omp -p --no-session --no-extensions --no-skills --no-title --tools=read,grep,glob "<prompt>"` runs in the worktree with a 10-minute timeout: the prompt points it at the vendored `skills/pr-lens/` rules, the PR files and the checkout, gives it the `provenance` from GitHub's metadata, and asks for one PR Lens graph document (`schemaVersion` 0.1.1) in a fenced JSON block. Overseer validates it with the PR Lens CLI (`@coldtea/pr-lens-cli`, pinned in `CLI`) and, if it fails, sends the failures back to omp once. The CLI runs on omp's own runtime: omp is a compiled Bun executable, and `BUN_BE_BUN=1 omp x --bun <package>` makes it act as `bun x`, so no Node.js or separate Bun is needed (the package is fetched from npm on first use, then cached). Then `pr-lens render --theme both` (with the worktree's `.github/pr-lens.yml` if it has one, else `--no-config`) writes the SVGs, and `page` builds `index.html`: the PR's title, summary and numbers, the walkthrough with its steps in words, then each view. `visualizePr` shows progress on a canvas, then opens the page in a browser block in the canvas's place (`cx.browser:call{op = "open", how = "over"}`; `cx:open` would show a `file://` URL in the editor) and closes the canvas. Nothing is published: never `canvas push`. The read-only guarantee is omp's tool allow-list. Keep it that way: never add shell, edit or write tools, and never let it call `gh`; Overseer runs the CLI itself.
 
 **Carly.** `tern.carly.export("ticket_worktree", …)` validates the id, resolves the project (argument by name or path, else the current session's project), validates the branch and starts creation. It replies once creation *starts* (setup can outlast Carly's 120 s limit). `tern.carly.context` tells Carly the registered project names.
 
@@ -166,7 +166,7 @@ Tab names leave out what the row already says: a GitHub pull request tab reads `
 
 | On a worktree | |
 |---|---|
-| **Visualize PR** | A reviewer's outline of the branch's pull request ([below](#visualize-a-pr)) |
+| **Visualize PR** | PR Lens diagrams of the branch's pull request ([below](#visualize-a-pr)) |
 | **Rename…** | Changes the row's label in a prompt; the branch stays as it is. Blank goes back to the branch name |
 | **Create sub-worktree…** | The New worktree page for a worktree from the project's base branch, nested under this one. Not on the primary checkout or on a sub-worktree |
 | **Add to Ice Box** | Parks the worktree at the bottom; 🧊 in the header shows or hides parked ones |
@@ -229,9 +229,9 @@ Messages inform; they never act. Overseer decides when to send its own from Tern
 
 ### Visualize a PR
 
-Overseer fetches the PR's metadata and full diff from GitHub, then has omp write an outline following HumanLayer's [visual-pr](https://github.com/humanlayer/skills) skill: why the change exists, what to watch for, and Mermaid diagrams, file-tree diffs and pseudocode. The local checkout only adds surrounding context. It takes a minute or two, and unchanged PRs reopen instantly from a cache.
+Overseer fetches the PR's metadata and full diff from GitHub, then has omp draw it with [PR Lens](https://prlens.dev): an architecture view of what changed with its unchanged neighbours, a data flow when the change has a sequence worth following, and a walkthrough of the change step by step. The local checkout only adds surrounding context. omp writes the diagrams' description; the PR Lens CLI checks it (omp gets one try to fix what it gets wrong) and draws it on this Mac, and the page opens in a browser tab, in light or dark with your system. It takes two or three minutes, and unchanged PRs reopen instantly from a cache. omp runs the PR Lens CLI itself, so there's nothing else to install; the first run downloads the CLI from npm.
 
-It's **read-only by construction**: omp runs with only read/grep/glob tools and no shell, so it can't push, comment or edit anything.
+It's **read-only by construction**: omp runs with only read/grep/glob tools and no shell, so it can't push, comment or edit anything, and nothing is uploaded to PR Lens.
 
 ### omp integration
 
@@ -326,7 +326,7 @@ Other conventions:
 - macOS only (folder picker, paths, Tern desktop).
 - Visualize PR fails on PRs whose diff exceeds GitHub's 20,000-line API limit (`gh pr diff` returns HTTP 406). The tab shows the error.
 - The panel moves into each tab you switch to, so every switch animates briefly and resizes the terminals in both tabs (full-screen programs redraw). In a tab split top-and-bottom it sits beside the top half.
-- A plugin reload during a Visualize PR run, including the one Tern does when you edit a file in a linked plugin, ends the run and leaves its tab on the waiting message. Run it again.
+- A plugin reload during a Visualize PR run, including the one Tern does when you edit a file in a linked plugin, ends the run and leaves its tab on the progress message. Run it again.
 - Multiple Tern windows work but haven't been exhaustively tested together.
 - Coordination runs on one machine: the mailbox and notes live in the repository's Git directory. Overseer's wake-ups and briefs reach any agent CLI; the family summary, notes and agent-to-agent messages need omp.
 - Agents' messages don't wait for an answer; a reply arrives later as a new message.
