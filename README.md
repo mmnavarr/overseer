@@ -64,7 +64,7 @@ That's it. Tern downloads Overseer into its own plugins folder and loads it; no 
 2. **Add a repo** with **+** in the panel's header.
 3. **Open a worktree** by clicking its row.
 4. **Start a new one** with **+** next to a project.
-5. **Right-click** a worktree or project for everything else, and open **Settings** with the cog next to Projects: the Ice Box, whether deleting a worktree also deletes its merged branch, each project's base branch, Linear workspace and agent coordination, your GitHub and Linear sign-ins, and the changelog.
+5. **Right-click** a worktree or project for everything else, and open **Settings** with the cog next to Projects: the Ice Box, whether deleting a worktree also deletes its merged branch, whether rows show their PR number, each project's base branch, Linear workspace and agent coordination, your GitHub and Linear sign-ins, and the changelog.
 
 <table>
 <tr>
@@ -82,7 +82,7 @@ That's it. Tern downloads Overseer into its own plugins folder and loads it; no 
 | **▾ 3** | Three sub-worktrees (click to fold) |
 | **Creating** | Setup running; **Needs you?** if it's asking something |
 | 🧊 | Parked in the Ice Box |
-| Linear logo · PR icon | The branch's ticket · its PR state |
+| PR icon · Linear logo | The branch's PR state (with its number, if turned on in Settings) · its ticket |
 
 </td>
 </tr>

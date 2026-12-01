@@ -520,6 +520,7 @@ local function model(cx)
 			if item.active then result.activePath = worktree.path end
 			item.iced = not worktree.is_main and icebox[project.id] ~= nil and icebox[project.id][worktree.path] == true
 			item.iceboxEnabled = iceboxOn
+			item.prLabel = prefs.prLabel
 			item.coordination = coordinating
 			item.lead = if coordinating then leadOf(entry, worktree, agents) else nil
 			item.agentCount = #(agents[worktree.path] or {})

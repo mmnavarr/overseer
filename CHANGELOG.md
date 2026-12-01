@@ -2,6 +2,20 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.8.0 (2026-12-01)
+
+### Added
+
+- **Pull request number** in Settings › General, off by default. On, a worktree row shows its PR's number as a label (**PR#1234**, in the PR's state color) before the PR icon; clicking it opens the PR
+
+### Changed
+
+- A row's PR icon now comes before its Linear icon
+
+### Fixed
+
+- Ticket and pull request icons sit at the right edge of their worktree row again, and the row's badges with them. After a Tern update (seen on 0.9.41) a row was only as wide as its text, so they ended up mid-panel
+
 ## 2.7.0 (2026-11-27)
 
 ### Added

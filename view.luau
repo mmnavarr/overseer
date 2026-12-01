@@ -95,10 +95,10 @@ local function badge(key, label, tone, title)
 end
 
 local PR_STATES = {
-	draft = { role = "overseer.prDraft", label = "Draft" },
-	open = { role = "overseer.prOpen", label = "Open" },
-	merged = { role = "overseer.prMerged", label = "Merged" },
-	closed = { role = "overseer.prClosed", label = "Closed" },
+	draft = { role = "overseer.prDraft", label = "Draft", labelRole = "overseer.prLabelDraft" },
+	open = { role = "overseer.prOpen", label = "Open", labelRole = "overseer.prLabelOpen" },
+	merged = { role = "overseer.prMerged", label = "Merged", labelRole = "overseer.prLabelMerged" },
+	closed = { role = "overseer.prClosed", label = "Closed", labelRole = "overseer.prLabelClosed" },
 }
 
 -- How each agent state shows: on the worktree row (a filled mark, or a
@@ -446,21 +446,29 @@ local function worktreeNode(worktree, activePath)
 	elseif not worktree.session then
 		table.insert(head, text("open", "Open", "overseer.openHint"))
 	end
-	-- The Linear ticket and pull request sit together, ticket first. They are
-	-- plain icons with a click (an HTML button would take Tern's chip look).
+	-- The pull request (its number label, when Settings turns it on, then its
+	-- icon) and the Linear ticket sit together. The icons are plain elements
+	-- with a click (an HTML button would take Tern's chip look).
 	local links = {}
+	local pr = worktree.pr and PR_STATES[worktree.pr.state]
+	if pr then
+		local summary = "#" .. tostring(worktree.pr.number) .. " · " .. pr.label
+		local open = "link=" .. worktree.pr.url
+		if worktree.prLabel then
+			table.insert(links, ui.node("badge", {
+				key = "prLabel", role = pr.labelRole, text = "PR#" .. tostring(worktree.pr.number), tone = "accent",
+				title = summary .. " — open on GitHub", actions = { click = open },
+			}))
+		end
+		table.insert(links, ui.el("div", {
+			key = "pr", role = pr.role, title = summary .. " — open on GitHub",
+			aria = "Pull request " .. summary, actions = { click = open },
+		}))
+	end
 	if worktree.ticket then
 		table.insert(links, ui.el("div", {
 			key = "linear", role = "overseer.linear", title = worktree.ticket.id .. " — open in Linear",
 			aria = "Linear ticket " .. worktree.ticket.id, actions = { click = "link=" .. worktree.ticket.url },
-		}))
-	end
-	local pr = worktree.pr and PR_STATES[worktree.pr.state]
-	if pr then
-		local summary = "#" .. tostring(worktree.pr.number) .. " · " .. pr.label
-		table.insert(links, ui.el("div", {
-			key = "pr", role = pr.role, title = summary .. " — open on GitHub",
-			aria = "Pull request " .. summary, actions = { click = "link=" .. worktree.pr.url },
 		}))
 	end
 	if #links > 0 then

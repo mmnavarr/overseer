@@ -51,7 +51,7 @@ When debugging an overrun, read the log: `exceeded its budget; paused … hook="
 | `omp/overseer-rails/index.ts` | The omp extension behind [coordination](#coordination): family summary before each prompt, the notes board, the `overseer_family` tool and its mailbox. |
 | `omplink.luau` | Links `omp/` into omp each time the plugin loads, and removes the old hand-made symlinks; logs to the operation log. |
 | `oplog.luau` | The operation log (`ops.log`), reading an operation's terminal, and spotting a creation's step, questions and warnings in it. |
-| `settings.luau` | The Settings tab (block `overseer.settings`, opened in a tab by the header's cog or **Overseer Settings** in the palette): General (Ice Box, Delete merged branches), each project's base branch, Linear workspace and agent coordination, Integrations (whether `gh` and `linear` are installed and signed in, with Install and Connect), and Help & Diagnostics (the guide, the changelog read from `CHANGELOG.md`, the operation log, and diagnostics to copy). It runs in Tern's daemon, whose processes get the Dock's minimal PATH, so it finds CLIs with `wt.find_executable` like the panel does. Tern keeps a block's scroll position between pages, so `openPage` draws the log and changelog short first, which brings them back to the top, and fills them in 30 ms later. |
+| `settings.luau` | The Settings tab (block `overseer.settings`, opened in a tab by the header's cog or **Overseer Settings** in the palette): General (Ice Box, Delete merged branches, Pull request number), each project's base branch, Linear workspace and agent coordination, Integrations (whether `gh` and `linear` are installed and signed in, with Install and Connect), and Help & Diagnostics (the guide, the changelog read from `CHANGELOG.md`, the operation log, and diagnostics to copy). It runs in Tern's daemon, whose processes get the Dock's minimal PATH, so it finds CLIs with `wt.find_executable` like the panel does. Tern keeps a block's scroll position between pages, so `openPage` draws the log and changelog short first, which brings them back to the top, and fills them in 30 ms later. |
 | `prefs.luau` | Settings shared by both halves: kv `settings` (defaults filled in, wrong types ignored), `settings-rev` (bumped on every change made from Settings; the window's tick watches it to refresh and redraw), and `SETUP`, the Install and Connect commands the window runs in a terminal for the Settings tab (kv `setup-request`). |
 | `update.luau` | The header's **Update** button: this copy's version (`plugin.toml`), how it updates (`how`: `install` for a copy `tern plugin install` made, `pull` for a linked Git checkout, nil otherwise), the newest version (`plugin.toml` on the repository's `main`, which is what `tern plugin install` fetches), and the announcement after an update. |
 | `tests/test_worktree_operation.py`, `tests/test_subworktree.py` | Real Git/Worktrunk tests for the helper and the sub-worktree script. |
@@ -71,7 +71,7 @@ Tern's plugin KV (`~/Library/Application Support/Tern/plugin-data/overseer/kv.js
 | `agents-finished` | `{[paneId]: "done" \| "failed"}` | Agent turns that ended while their tab wasn't shown. Cleared when the tab is shown, the agent starts again, or the pane closes. |
 | `rails` | `{queue, unread, sentAt, checkin, told}` | Coordination relays; see [Flows](#flows). |
 | `coordination-migrated` | `{[projectId]: true}` | Repositories already settled by the 2.4.0 opt-in migration (or switched by hand), so it runs once each. |
-| `settings`, `settings-rev` | `{icebox, deleteBranches}`, `number` | Overseer's settings, and a counter Settings bumps on every change it makes (see `prefs.luau`). |
+| `settings`, `settings-rev` | `{icebox, deleteBranches, prLabel}`, `number` | Overseer's settings, and a counter Settings bumps on every change it makes (see `prefs.luau`). |
 | `setup-request` | `{run, window, at}` | An Install or Connect clicked in Settings, for the window to run in a terminal (`runSetup`). |
 | `update-check`, `update-started` | `{at, latest}`, `{from}` | The newest Overseer version and when it was fetched, and the version an Update click left, so the reloaded copy can say it worked (see [Flows](#flows)). |
 
@@ -155,7 +155,7 @@ The panel stays on the left of whichever tab you're looking at, across every ses
 | **▾ 3** | Three sub-worktrees; click to fold them |
 | **2 new** | Overseer messages for this worktree's agent since you last looked |
 | **Worktree gone** | Removed outside Overseer; its session is still open |
-| Linear logo · PR icon | The ticket the branch names (`feat/ENG-123-…`) · the PR's state |
+| PR icon · Linear logo | The PR's state · the ticket the branch names (`feat/ENG-123-…`). With **Pull request number** on in Settings, a **PR#1234** label in the PR's state color comes first |
 | 🧊 | Parked in the Ice Box |
 | **Done** · **Failed** on a tab | That tab's agent turn ended while you were elsewhere |
 | **Overseer** on a tab | The session Overseer's [coordination](#coordination) messages go to (coordination on) |
