@@ -9,6 +9,8 @@ M.DEFAULTS = {
 	icebox = true,
 	-- On, Delete worktree also deletes the worktree's branch once it's merged.
 	deleteBranches = false,
+	-- On, a worktree row shows its pull request's number as a label beside the PR icon.
+	prLabel = false,
 }
 
 local function stored()

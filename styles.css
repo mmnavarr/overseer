@@ -80,7 +80,10 @@
   background: rgb(from var(--accent) r g b / 9%);
   box-shadow: inset 0 0 0 1px rgb(from var(--accent) r g b / 28%);
 }
+/* Tern (seen on 0.9.41) sizes clickable nodes to their content; stretch them
+   so the spacer pushes badges and link icons to the right edge. */
 [data-role='overseer.worktreeRow'] {
+  align-self: stretch;
   gap: 1px;
   padding: 4px 8px;
   border-radius: 7px;
@@ -109,6 +112,7 @@
   white-space: nowrap;
 }
 [data-role='overseer.tabRow'] {
+  align-self: stretch;
   align-items: center;
   gap: 8px;
   margin-left: 16px;
@@ -387,6 +391,12 @@
   background-repeat: no-repeat;
   background-position: center;
 }
+/* The optional PR number label takes its icon's GitHub Primer colour through
+   `--tc`, the colour Tern's badges draw their text, fill and outline from. */
+.sf-badge[data-role='overseer.prLabelDraft'] { --tc: light-dark(#59636e, #9198a1); }
+.sf-badge[data-role='overseer.prLabelOpen'] { --tc: light-dark(#1a7f37, #3fb950); }
+.sf-badge[data-role='overseer.prLabelMerged'] { --tc: light-dark(#8250df, #ab7df8); }
+.sf-badge[data-role='overseer.prLabelClosed'] { --tc: light-dark(#d1242f, #f85149); }
 /* Where a project's rows will appear while its worktrees load. */
 [data-role='overseer.loading'] {
   padding: 8px 10px;

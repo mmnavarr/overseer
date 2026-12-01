@@ -336,6 +336,9 @@ local function generalSection()
 			row("branches-field", "Delete merged branches",
 				"Delete worktree also deletes the worktree's branch when Worktrunk finds it merged into the default branch. Unmerged branches are always kept.",
 				ui.node("switch", { key = "deleteBranches", on = prefs.deleteBranches })),
+			row("pr-label-field", "Pull request number",
+				"Show a worktree's pull request number as a label, such as PR#1234, beside its pull request icon.",
+				ui.node("switch", { key = "prLabel", on = prefs.prLabel })),
 		}),
 	}
 end
@@ -579,6 +582,8 @@ tern.block.define("settings", {
 				Prefs.set("icebox", ev.value == true)
 			elseif string.match(id, "%.deleteBranches$") then
 				Prefs.set("deleteBranches", ev.value == true)
+			elseif string.match(id, "%.prLabel$") then
+				Prefs.set("prLabel", ev.value == true)
 			elseif project and string.match(id, "%.base$") and type(ev.value) == "string" then
 				local name = ev.value
 				updateProject(project, function(record) record.base = name end)
