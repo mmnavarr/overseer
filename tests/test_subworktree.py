@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 
@@ -23,7 +24,7 @@ class SubworktreeTests(unittest.TestCase):
         config = home / ".config" / "worktrunk"
         config.mkdir(parents=True)
         self.env = {
-            **{key: value for key, value in os.environ.items() if not key.startswith(("GIT_", "WORKTRUNK_"))},
+            **{key: value for key, value in os.environ.items() if not key.startswith(("GIT_", "WORKTRUNK_", "TERN_"))},
             "HOME": str(home),
             "XDG_CONFIG_HOME": str(home / ".config"),
             "WORKTRUNK_CONFIG_PATH": str(config / "config.toml"),
@@ -87,10 +88,21 @@ class SubworktreeTests(unittest.TestCase):
         created = Path(result.stdout.strip().splitlines()[-1])
         git_dir = Path(self.git("rev-parse", "--absolute-git-dir", cwd=created))
         self.assertEqual((git_dir / "overseer-brief.md").read_text(), brief)
+        # Outside Tern no pane asked, so any window may start it.
+        self.assertFalse((git_dir / "overseer-brief.from").exists())
         self.assertEqual(self.git("status", "--porcelain", cwd=created), "")
         # The parent's private dir stays untouched.
         parent_dir = Path(self.git("rev-parse", "--absolute-git-dir", cwd=self.parent))
         self.assertFalse((parent_dir / "overseer-brief.md").exists())
+
+    def test_brief_records_the_tern_pane_that_asked_for_it(self):
+        self.env["TERN_PANE"] = "1915555414379"
+        result = self.run_command(SCRIPT, "fix/from-pane", "--brief", "-", cwd=self.parent, stdin="Do it.\n")
+        created = Path(result.stdout.strip().splitlines()[-1])
+        git_dir = Path(self.git("rev-parse", "--absolute-git-dir", cwd=created))
+        pane, at = (git_dir / "overseer-brief.from").read_text().split()
+        self.assertEqual(pane, "1915555414379")
+        self.assertLess(abs(int(at) - time.time()), 60)
 
     def test_empty_or_missing_brief_creates_nothing(self):
         for args, stdin in ((["--brief", "-"], " \n\t\n"), (["--brief", str(self.root / "missing.md")], "")):

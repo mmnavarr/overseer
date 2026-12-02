@@ -2,6 +2,14 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.10.1 (2026-12-02)
+
+### Fixed
+
+- With more than one Tern window open, a sub-worktree's brief starts its omp session in the window of the agent that asked for it. Before, whichever window listed it first started it, often one you weren't looking at, so the session never showed in your Projects panel
+- With more than one Tern window open, the windows no longer fight over a worktree's overseer session: a window with no agent in the worktree cleared the session another window had just set, so agents read **no overseer session** and messages went undelivered. Each window now shares which agents it runs, and leaves the others' alone
+- Overseer saves overseer sessions one at a time; several at once failed on Git's config lock
+
 ## 2.10.0 (2026-12-01)
 
 ### Added

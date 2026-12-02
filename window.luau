@@ -7,6 +7,7 @@ local oplog = require("./oplog")
 local omplink = require("./omplink")
 local Prefs = require("./prefs")
 local update = require("./update")
+local windows = require("./windows")
 
 local cache = {}
 -- Helper liveness probes: job id -> true while `kill -0` runs; dead[id] once it failed.
@@ -432,15 +433,22 @@ local function worktreeAgents(cx)
 	return byPath
 end
 
--- The pane of a worktree's overseer session: its `overseer-lead` while that
--- agent runs here, else its only running agent, else nil.
-local function leadOf(entry, worktree, agents)
+local function paneKey(pane)
+	return string.format("%d", pane)
+end
+
+-- The pane of a worktree's overseer session, in this window: its
+-- `overseer-lead` while that agent runs here, else the worktree's only running
+-- agent in any window when that one is here, else nil (so also nil while the
+-- lead runs in another window, which delivers its messages).
+local function leadOf(entry, worktree, agents, others)
 	local live = agents[worktree.path] or {}
 	local lead = worktree.branch and entry and entry.leads and entry.leads[worktree.branch]
 	for _, agent in live do
-		if tostring(agent.pane) == lead then return agent.pane end
+		if paneKey(agent.pane) == lead then return agent.pane end
 	end
-	return if #live == 1 then live[1].pane else nil
+	if lead and others.panes[lead] then return nil end
+	return if #live == 1 and (others.count[worktree.path] or 0) == 0 then live[1].pane else nil
 end
 
 local function ago(seconds)
@@ -463,6 +471,7 @@ local function model(cx)
 	local activity = agentActivity(cx)
 	local tabs = tabRows(cx, activity)
 	local agents = worktreeAgents(cx)
+	local others = windows.others(cx)
 	local rails = railsState()
 	local seen = false
 	-- Creations in progress, by project and branch, and the parents of sub-worktrees among them.
@@ -522,7 +531,7 @@ local function model(cx)
 			item.iceboxEnabled = iceboxOn
 			item.prLabel = prefs.prLabel
 			item.coordination = coordinating
-			item.lead = if coordinating then leadOf(entry, worktree, agents) else nil
+			item.lead = if coordinating then leadOf(entry, worktree, agents, others) else nil
 			item.agentCount = #(agents[worktree.path] or {})
 			-- Worktrunk lists a new worktree as soon as its directory exists, while
 			-- its setup may still be running.
@@ -1287,10 +1296,6 @@ local RAILS_ATTEMPTS = 3
 -- A finished turn is relayed once its pull request is known, if that's within this long.
 local RAILS_PR_WAIT_S = 15 * 60
 
-local function paneKey(pane)
-	return string.format("%d", pane)
-end
-
 local function oneLine(text, limit)
 	local flat = string.gsub(string.gsub(text or "", "%s+", " "), "^ ", "")
 	local cut = utf8.offset(flat, limit)
@@ -1342,10 +1347,10 @@ local function flushRails(cx)
 		if changed then tern.kv.set("rails", rails) end
 		return
 	end
-	local agents = worktreeAgents(cx)
+	local agents, others = worktreeAgents(cx), windows.others(cx)
 	for path, queue in rails.queue do
 		local project, worktree = findWorktree(path)
-		local pane = project and leadOf(cache[project.id], worktree, agents)
+		local pane = project and leadOf(cache[project.id], worktree, agents, others)
 		local now = false
 		for _, item in queue do now = now or item.now == true end
 		if not project and not tern.fs.exists(path) then
@@ -1399,33 +1404,41 @@ end
 
 -- Keeps `overseer-lead` true for worktrees in a family: a lead whose agent
 -- stopped is cleared, and a worktree with one running agent gets it as lead.
--- With several and no lead, you pick one (Make overseer session).
+-- With several and no lead, you pick one (Make overseer session). A lead
+-- running in another window is that window's to keep. One write at a time,
+-- the next when it's done: parallel `git config` writes fail on its lock.
 local function syncLeads(cx, project, entry)
 	if entry.coordination ~= true or not entry.leads or not entry.worktrees then return end
-	local agents = worktreeAgents(cx)
-	entry.leadWrites = entry.leadWrites or {}
+	if entry.leadWriting and not lost(entry.leadWriting) then return end
+	entry.leadWriting = nil
+	local agents, others = worktreeAgents(cx), windows.others(cx)
 	for _, worktree in entry.worktrees do
 		local branch = worktree.branch
-		if branch and not entry.leadWrites[branch] and inFamily(entry, worktree) then
-			local pane = leadOf(entry, worktree, agents)
+		local lead = branch and entry.leads[branch]
+		if branch and not (lead and others.panes[lead]) and inFamily(entry, worktree) then
+			local pane = leadOf(entry, worktree, agents, others)
 			local value = if pane then paneKey(pane) else nil
-			if value ~= entry.leads[branch] then
+			if value ~= lead then
 				entry.leads[branch] = value
-				entry.leadWrites[branch] = true
+				local started = tern.now()
+				entry.leadWriting = started
 				wt.set_var(project, branch, wt.LEAD_KEY, value, function(ok, err, nextCx)
-					entry.leadWrites[branch] = nil
+					if entry.leadWriting == started then entry.leadWriting = nil end
 					if not ok then tern.log.warn("Overseer: couldn't save the overseer session of " .. branch .. ": " .. tostring(err)) end
 					if nextCx then
+						syncLeads(nextCx, project, entry)
 						flushRails(nextCx)
 						redraw(nextCx)
 					end
 				end)
+				return
 			end
 		end
 	end
 end
 
 local function syncAllLeads(cx)
+	windows.publish(cx, worktreeAgents(cx))
 	for _, project in projects() do
 		local entry = cache[project.id]
 		if entry then syncLeads(cx, project, entry) end
@@ -1484,7 +1497,7 @@ local function onAgentChange(cx, pane, kind)
 	elseif kind ~= "waiting" then
 		rails.checkin[worktree.path] = os.time()
 	end
-	local owner = leadOf(entry, worktree, agents) == pane and ownerTree(entry, worktree)
+	local owner = leadOf(entry, worktree, agents, windows.others(cx)) == pane and ownerTree(entry, worktree)
 	local text = nil
 	-- Only the full agent list has its last reply; this runs once per state change.
 	local said = ""
@@ -1539,7 +1552,8 @@ local function noticeMoves(project, entry, previous)
 end
 
 -- Briefs: overseer-subworktree --brief leaves the sub-task's first prompt as
--- overseer-brief.md in the new worktree's private git dir.
+-- overseer-brief.md in the new worktree's private git dir, and beside it
+-- overseer-brief.from: the pane it ran in (`TERN_PANE`) and when.
 local function briefFile(path)
 	local ok, text = pcall(tern.fs.read, path .. "/.git", 4096)
 	local gitdir = ok and type(text) == "string" and string.match(text, "^gitdir:%s*(.-)%s*$")
@@ -1595,6 +1609,7 @@ local function startBrief(cx, project, worktree, file)
 			bindings[worktree.path] = { id = value.session, host = host, project = project.id }
 			tern.kv.set("sessions", bindings)
 		end
+		pcall(tern.fs.remove, windows.briefFrom(file))
 		oplog.write("info", { op = "brief", event = "started", project = project.name, branch = worktree.branch })
 		if nextCx then
 			nextCx:toast("info", "Sub-worktree started", treeLabel(project, worktree) .. " is working on its brief.")
@@ -1608,11 +1623,15 @@ local function startBrief(cx, project, worktree, file)
 	end
 end
 
+-- A brief whose asking pane runs in another window is that window's to start
+-- (windows.briefElsewhere).
 local function startBriefs(cx, project, entry)
 	for _, worktree in entry.worktrees do
 		if worktree.branch and not worktree.is_main then
 			local file = briefFile(worktree.path)
-			if file and tern.fs.exists(file) then startBrief(cx, project, worktree, file) end
+			if file and tern.fs.exists(file) and not windows.briefElsewhere(cx, file) then
+				startBrief(cx, project, worktree, file)
+			end
 		end
 	end
 end
@@ -3091,6 +3110,10 @@ tick = function(cx)
 			listAgents(nextCx, nextCx.session:panes())
 			redraw(nextCx)
 		end)
+	end
+	-- Other windows judge this one's leads and briefs by what it last published.
+	if windows.due() then
+		separately("agents share", function(nextCx) if nextCx then windows.publish(nextCx, worktreeAgents(nextCx)) end end)
 	end
 	-- A hidden panel still refreshes, more slowly: the rails relay from what it
 	-- knows. A slow listing (`wt list` reads every worktree's status: seconds of

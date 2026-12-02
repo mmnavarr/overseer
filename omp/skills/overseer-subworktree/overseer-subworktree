@@ -88,6 +88,12 @@ path=$(git -C "$parent" worktree list --porcelain | awk -v ref="refs/heads/$bran
 ')
 if [ -n "$brief" ]; then
     git_dir=$(git -C "$path" rev-parse --absolute-git-dir)
+    # Which pane asked, and when: the Tern window holding it starts the brief.
+    # Written before the brief, which Overseer may pick up at once.
+    case "${TERN_PANE:-}" in
+        ''|*[!0-9]*) rm -f "$git_dir/overseer-brief.from" ;;
+        *) printf '%s %s\n' "$TERN_PANE" "$(date +%s)" > "$git_dir/overseer-brief.from" ;;
+    esac
     printf '%s\n' "$brief" > "$git_dir/overseer-brief.md"
     printf 'Overseer will start an omp session there with your brief.\n'
 fi
