@@ -35,6 +35,11 @@ ICONS = [
 # which settings.svg's heavier line makes up for.
 STROKES = [
     ("[data-role='overseer.settingsButton']", "settings.svg", "#7a7a7a", "#8b8f95", "#3f4146", "#c2c5cb"),
+    ("[data-role='overseer.awakeButton']", "coffee.svg", "#7a7a7a", "#8b8f95", "#3f4146", "#c2c5cb"),
+    ("[data-role='overseer.awakeButtonArmed']", "coffee.svg", "#57606a", "#b1bac4", "#24292f", "#e6edf3"),
+    ("[data-role='overseer.awakeButtonActive']", "coffee.svg", "#9a6700", "#f0b429", "#7d4e00", "#fcd34d"),
+    ("[data-role='overseer.iceboxButton']", "icebox.svg", "#7a7a7a", "#8b8f95", "#3f4146", "#c2c5cb"),
+    ("[data-role='overseer.iceboxButtonActive']", "icebox.svg", "#0969da", "#6cb6ff", "#0550ae", "#96d0ff"),
 ]
 
 

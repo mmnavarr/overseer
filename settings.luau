@@ -325,6 +325,12 @@ local function row(key, label, hint, control, props)
 	}, { control })
 end
 
+local AWAKE_MODES = {
+	{ id = "off", label = "Off" },
+	{ id = "auto", label = "While agents work" },
+	{ id = "on", label = "On" },
+}
+
 local function generalSection()
 	local prefs = Prefs.get()
 	return {
@@ -339,6 +345,9 @@ local function generalSection()
 			row("pr-label-field", "Pull request number",
 				"Show a worktree's pull request number as a label, such as PR#1234, beside its pull request icon.",
 				ui.node("switch", { key = "prLabel", on = prefs.prLabel })),
+			row("awake-field", "Keep Mac awake",
+				"Prevent Mac sleep with caffeinate (including with the lid closed while plugged in). Also toggled from the coffee button in the Projects header.",
+				ui.node("tabs", { key = "keepAwake", variant = "segmented", active = Prefs.keepAwake(), items = AWAKE_MODES })),
 		}),
 	}
 end
@@ -593,6 +602,8 @@ tern.block.define("settings", {
 					if record.id == project then setCoordination(state, record, ev.value == true) end
 				end
 			end
+		elseif ev.ev == "select" and string.match(id, "%.keepAwake$") and type(ev.item) == "string" then
+			Prefs.setKeepAwake(ev.item)
 		elseif ev.ev == "action" then
 			local act = ev.act or ""
 			local toolId, step = string.match(act, "^(%w+)%-(%w+)$")

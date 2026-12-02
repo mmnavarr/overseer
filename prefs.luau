@@ -41,6 +41,21 @@ function M.set(key, value)
 	M.touch()
 end
 
+-- Keep-awake mode (kv `keep-awake`, shared across windows and Settings):
+-- "off", "auto" (while an agent is working), or "on" (continuously).
+local function normalizeAwake(mode)
+	return if mode == "on" or mode == "auto" then mode else "off"
+end
+
+function M.keepAwake()
+	return normalizeAwake(tern.kv.get("keep-awake"))
+end
+
+function M.setKeepAwake(mode)
+	mode = normalizeAwake(mode)
+	tern.kv.set("keep-awake", if mode == "off" then nil else mode)
+end
+
 -- A Linear workspace from what was typed: a name ("acme") or any link inside it
 -- ("https://linear.app/acme/issue/ENG-1"). Returns the slug ("" for none), or
 -- nil and the reason.

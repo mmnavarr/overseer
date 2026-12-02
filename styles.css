@@ -29,10 +29,15 @@
   font-weight: 600;
   font-size: 14px;
 }
-/* The header's settings button draws Overseer's own cog (icons.css): Tern's
-   gear has its hole below the middle. It sits where Tern puts a button's
-   icon, in the 12px box Tern's icons use. */
-[data-role='overseer.settingsButton']::before {
+/* Custom outline button icons (icons.css): Tern's gear has its hole below the
+   middle, Tern has no coffee icon, and an emoji label makes the Ice Box button
+   wider than its toolbar neighbors. Drawn in the 12px box Tern's icons use. */
+[data-role='overseer.settingsButton']::before,
+[data-role='overseer.awakeButton']::before,
+[data-role='overseer.awakeButtonArmed']::before,
+[data-role='overseer.awakeButtonActive']::before,
+[data-role='overseer.iceboxButton']::before,
+[data-role='overseer.iceboxButtonActive']::before {
   content: '';
   flex: none;
   width: 12px;

@@ -641,6 +641,43 @@ local function projectNode(model, project)
 	return ui.node("col", { key = "p" .. safeKey(project.id), role = "overseer.project" }, children)
 end
 
+local function awakeButton(awake)
+	local mode = awake and awake.mode or "off"
+	local active = awake ~= nil and awake.active == true
+	local err = awake and awake.error
+	local role = if active then "overseer.awakeButtonActive"
+		elseif mode == "auto" then "overseer.awakeButtonArmed"
+		else "overseer.awakeButton"
+	local title
+	if err then
+		title = "Keep Mac awake: failed (" .. err .. ")\nClick to retry or turn off · Right-click for modes"
+	elseif mode == "on" then
+		title = "Keep Mac awake: On\nPreventing sleep (lid-closed awake while plugged in).\nClick to turn off · Right-click for modes"
+	elseif mode == "auto" and active then
+		title = "Keep Mac awake: While agents work (active)\nKeeping Mac awake for a working agent.\nClick to turn off · Right-click for modes"
+	elseif mode == "auto" then
+		title = "Keep Mac awake: While agents work (idle)\nWill keep Mac awake whenever an agent works.\nClick to turn off · Right-click for modes"
+	else
+		title = "Keep Mac awake: Off\nClick to stay awake (lid-closed awake while plugged in).\nRight-click for modes"
+	end
+	local status = if mode == "on" then "On"
+		elseif mode == "auto" and active then "While agents work, active"
+		elseif mode == "auto" then "While agents work, idle"
+		else "Off"
+	return ui.button("", {
+		key = "awake", role = role, on = active, title = title,
+		aria = "Keep Mac awake: " .. status,
+		actions = {
+			click = "toggle-awake",
+			menu = {
+				{ id = "awake-on", label = "Keep awake: On", icon = if mode == "on" then "check" else nil },
+				{ id = "awake-auto", label = "Keep awake: While agents work", icon = if mode == "auto" then "check" else nil },
+				{ id = "awake-off", label = "Keep awake: Off", icon = if mode == "off" then "check" else nil },
+			},
+		},
+	})
+end
+
 function View.render(model)
 	local header = {
 		ui.node("text", { key = "title", role = "overseer.heading", text = "Projects" }),
@@ -661,10 +698,13 @@ function View.render(model)
 			icon = "refresh", busy = model.refreshing == true,
 			title = if model.refreshing then "Refreshing…" else "Refresh worktrees and sessions",
 		}),
+		awakeButton(model.awake),
 		-- Hidden while the Ice Box is turned off in Settings.
-		if model.iceboxEnabled ~= false then button("icebox", "🧊", "toggle-icebox", {
+		if model.iceboxEnabled ~= false then button("icebox", "", "toggle-icebox", {
+			role = if model.showIcebox then "overseer.iceboxButtonActive" else "overseer.iceboxButton",
 			on = model.showIcebox == true,
 			title = if model.showIcebox then "Hide Ice Box worktrees" else "Show Ice Box worktrees",
+			aria = if model.showIcebox then "Hide Ice Box worktrees" else "Show Ice Box worktrees",
 		}) else nil,
 	}))
 	local children = {

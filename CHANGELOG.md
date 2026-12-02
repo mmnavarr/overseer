@@ -2,6 +2,16 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.11.0 (2026-12-02)
+
+### Added
+
+- A coffee button after **↻** in the Projects header (and **Keep Mac awake** in Settings › General) keeps your Mac awake with `caffeinate -i -s` (including with the lid closed while plugged in) for running agents and remote Tern sessions. Click to toggle **On** / **Off**, or right-click to choose **On**, **While agents work**, or **Off**
+
+### Changed
+
+- The Ice Box toggle in the Projects header uses a 12px outline cube icon matching the other toolbar buttons instead of an oversized emoji label
+
 ## 2.10.1 (2026-12-02)
 
 ### Fixed

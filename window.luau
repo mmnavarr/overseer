@@ -8,6 +8,7 @@ local omplink = require("./omplink")
 local Prefs = require("./prefs")
 local update = require("./update")
 local windows = require("./windows")
+local awake = require("./awake")
 
 local cache = {}
 -- Helper liveness probes: job id -> true while `kill -0` runs; dead[id] once it failed.
@@ -495,7 +496,7 @@ local function model(cx)
 	local result = {
 		projects = {}, collapsed = collapsed, confirmation = confirmation,
 		showIcebox = showIcebox, iceboxEnabled = iceboxOn, refreshing = spinning ~= nil,
-		deleteBranches = prefs.deleteBranches,
+		awake = awake.state(), deleteBranches = prefs.deleteBranches,
 		-- A newer Overseer this copy can update to: the header's Update button.
 		update = if newer then { latest = newer, installed = update.installed } else nil,
 		-- Kept a little past the toast's own 5.2 s, then dropped from the view.
@@ -764,6 +765,8 @@ local function redraw(cx)
 		if not ok and problem ~= tostring(err) then report(nextCx, err) end
 	end)
 end
+
+awake.configure(snapshot, runsAgent, redraw)
 
 -- Marks `entry[key]` as started now and returns the mark, or nil while a run
 -- that isn't lost holds it. Taking over a lost mark goes in the operation log.
@@ -2773,6 +2776,7 @@ command("create", "Create worktree", "branch", nil, function(cx)
 end)
 command("ops-log", "Show Overseer's operation log", "list", nil, showLog)
 command("settings", "Overseer Settings", "gear", nil, openSettings)
+command("toggle-awake", "Toggle keep Mac awake", nil, nil, awake.toggle)
 
 -- Runs `launch` (a shell command and optional cwd) in a new tab of this window
 -- named `title`, so you can watch it and answer its questions there.
@@ -2904,6 +2908,18 @@ local function canvasAction(ev, cx)
 	elseif ev.act == "link" then
 		openLink(cx, ev.value)
 		return
+	elseif ev.act == "toggle-awake" then
+		awake.toggle(cx)
+		return
+	elseif ev.act == "awake-on" then
+		awake.setMode(cx, "on")
+		return
+	elseif ev.act == "awake-auto" then
+		awake.setMode(cx, "auto")
+		return
+	elseif ev.act == "awake-off" then
+		awake.setMode(cx, "off")
+		return
 	end
 	if not requireLocal(cx) then return end
 	if ev.act == "add" then pickProject(cx)
@@ -2973,6 +2989,7 @@ for _, act in {
 	"toggle-icebox", "remove-project", "visualize", "rename",
 	"close-session", "delete-worktree", "confirm", "confirm-all", "cancel", "tab", "fold", "move-under", "make-top-level",
 	"make-lead", "create-child", "coordination-on", "coordination-off", "open-branch", "restore-project", "update",
+	"toggle-awake", "awake-on", "awake-auto", "awake-off",
 } do CANVAS_ACTIONS[act] = true end
 
 -- Clicks only queue their work (see userAction): an overrun here would pause
@@ -3080,6 +3097,7 @@ tick = function(cx)
 		-- A pause that ended within the gap explains up to 5 minutes of it.
 		reportGap(from, now, tern.now() - (pausedUntil.timer or -math.huge) < (now - from) * 1000)
 	end
+	separately("awake", awake.syncWindow)
 	if not cx or not localHost(cx) then return end
 	watchListings()
 	-- Settings changed (settings.luau bumps the rev): read Git config and the
@@ -3169,6 +3187,7 @@ tern.on("unload", function()
 	unloading = true
 	if wake then wake:kill() end
 	for _, watcher in watchers do watcher.child:kill() end
+	awake.stop()
 end)
 
 tern.on("window_start", function(_cx)
@@ -3194,6 +3213,9 @@ tern.on("agent_state", function(ev, _cx)
 	end
 	if ev.old == nil or ev.new == "exited" then
 		separately("rails leads", function(cx) if cx then syncAllLeads(cx) end end)
+	end
+	if ev.new == "working" or ev.old == "working" then
+		separately("awake", awake.syncWindow)
 	end
 	followSoon()
 end)
@@ -3222,6 +3244,7 @@ end)
 -- Timers are restarted on reload; window_start intentionally is not.
 scheduleTick()
 startWake()
+separately("awake", awake.syncWindow)
 for id, job in records("jobs") do watchJob(id, job) end
 -- Every load, so a fresh install or an upgrade to a new plugin dir links omp to this copy.
 budget.later("omp link", 0, function() omplink.ensure() end)

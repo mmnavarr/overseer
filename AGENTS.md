@@ -26,7 +26,7 @@ Tern gives **every window-half callback 50 ms**. Tern's docs say native calls (t
 - **Pauses are logged.** The `budget` event logs `Overseer: Tern paused its <hook> hook for N s after a callback (<label>) ran over 50 ms` and, when the hook resumes, runs `followSoon` to catch the panel up.
 - **Make every step safe to cut short.** A callback that's cut short leaves its in-memory state behind and can lose its kv writes. So write the record that says "done" last: `checkJobs` takes a job off the books before deleting its receipt. In-memory "waiting for a result" marks (`entry.loading`, `prLoading`, `linksLoading`, `spinning`) hold when they were set (`claim`/`release`); one with no result 30 s after it was set, or after the process hook's last pause, counts as lost (`lost`), so the next refresh starts again and logs `refresh lost`. Before 2.6.3 a listing result cut short left `loading` set until a reload: no new worktrees, no PR updates, ↻ doing nothing.
 - There is **one panel per window**, so a draw costs the same however many sessions are open.
-- **Start processes only through `wt.spawn`** (except the wake process and the job watchers, which `unload` must kill, so they keep `tern.process.spawn`'s handle). It starts the process right away and hands the result, or a failure to start, to the caller with a `cx`, logging errors in the callback under the command's name.
+- **Start processes only through `wt.spawn`** (except the wake process, `awake.luau`'s `caffeinate` child and the job watchers, which `unload` must kill, so they keep `tern.process.spawn`'s handle). It starts the process right away and hands the result, or a failure to start, to the caller with a `cx`, logging errors in the callback under the command's name.
 
 Tern runs a window's plugin timers only when something wakes the window: a plugin event, a process's output, a `tern ctl` command. A window that sits idle runs none, the end of a timer pause doesn't wake it (measured on Tern 0.9.28: a 1 s timer chain stood still for a minute after a 5 s pause until the next event), and typing in a terminal seems not to either. So Overseer keeps a wake process (`startWake`: a `/bin/sh` loop printing a line every 5 s, whose `stdout` callback does nothing).
 
@@ -55,6 +55,7 @@ When debugging an overrun, read the log: `exceeded its budget; paused … hook="
 | `prefs.luau` | Settings shared by both halves: kv `settings` (defaults filled in, wrong types ignored), `settings-rev` (bumped on every change made from Settings; the window's tick watches it to refresh and redraw), and `SETUP`, the Install and Connect commands the window runs in a terminal for the Settings tab (kv `setup-request`). |
 | `update.luau` | The header's **Update** button: this copy's version (`plugin.toml`), how it updates (`how`: `install` for a copy `tern plugin install` made, `pull` for a linked Git checkout, nil otherwise), the newest version (`plugin.toml` on the repository's `main`, which is what `tern plugin install` fetches), and the announcement after an update. |
 | `windows.luau` | Sharing between Tern windows, each running its own Overseer: every window's running agents (kv `agent-panes`; `publish`, `others`), and which window starts a brief (`briefElsewhere`). |
+| `awake.luau` | Keeps the Mac awake with `/usr/bin/caffeinate -i -s -w $PPID` (idle sleep and lid-closed sleep while plugged in, tied to Tern's PID) across modes **Off**, **While agents work** (`auto`), and **On**, with exponential retry backoff on unexpected exit. |
 | `tests/test_worktree_operation.py`, `tests/test_subworktree.py` | Real Git/Worktrunk tests for the helper and the sub-worktree script. |
 
 ## State
@@ -76,6 +77,7 @@ Tern's plugin KV (`~/Library/Application Support/Tern/plugin-data/overseer/kv.js
 | `settings`, `settings-rev` | `{icebox, deleteBranches, prLabel}`, `number` | Overseer's settings, and a counter Settings bumps on every change it makes (see `prefs.luau`). |
 | `setup-request` | `{run, window, at}` | An Install or Connect clicked in Settings, for the window to run in a terminal (`runSetup`). |
 | `update-check`, `update-started` | `{at, latest}`, `{from}` | The newest Overseer version and when it was fetched, and the version an Update click left, so the reloaded copy can say it worked (see [Flows](#flows)). |
+| `keep-awake` | `"auto" \| "on"` (nil for `"off"`) | Keep Mac awake mode, shared across windows and Settings (see `prefs.luau`, `awake.luau`). |
 
 Beside the kv store, `ops.log` in the plugin data directory is the operation log: one JSON line per creation, deletion, brief, relay and gone worktree (start, finish, duration, outcome, first warning), newest last, capped at 256 KB. The **Show Overseer's operation log** command (`showLog`) opens its newest 200 entries (`oplog.recent`) as a table in a glimpse canvas (`how = "glimpse"`: over the shown tab, gone at the next click outside it). The same entries go to Tern's log, at info for routine starts and finishes and warn for failures, warnings and "needs you".
 
@@ -142,7 +144,7 @@ What the user sees, precisely. README.md summarizes this; when behavior changes,
 ### The panel
 
 1. **Show Projects:** <kbd>⌘</kbd><kbd>⌥</kbd><kbd>⇧</kbd><kbd>P</kbd>, or **Show or hide Projects** in the command palette. Press it again while the panel has focus to hide it.
-2. **Add a repo:** **+** in the panel's header opens the folder picker. The cog beside **Projects** opens Settings. When a newer Overseer is out, **Update** beside the cog installs it in a terminal tab; a notification says so once it loads.
+2. **Add a repo:** **+** in the panel's header opens the folder picker. The cog beside **Projects** opens Settings. The coffee button after **↻** toggles **Keep Mac awake** (**On** / **Off** on click, or **On** / **While agents work** / **Off** on right-click; works while focused on remote Tern sessions too). When a newer Overseer is out, **Update** beside the cog installs it in a terminal tab; a notification says so once it loads.
 3. **Open a worktree:** click its row. Its session opens, and the panel comes with it.
 4. **New worktree:** **+** next to a project opens the New worktree page in a tab of its own. Pick where it starts, type, and if you like add a display name; **Create worktree** (or ↵) takes you back where you were. The row appears straight away as **Creating** and becomes a normal row when setup is done. **Cancel** or Esc closes the page.
    - **New branch** (the default) makes a branch from the project's base branch. It refuses a name that's already a branch here or on a remote.
