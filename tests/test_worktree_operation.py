@@ -235,6 +235,45 @@ class WorktreeOperationTests(unittest.TestCase):
         self.assertNotEqual(self.git("rev-parse", branch), self.git("rev-parse", "master"))
         self.assertIn("branch refs/heads/" + branch, self.git("worktree", "list", "--porcelain"))
 
+    def test_switch_opens_local_branch_without_moving_it(self):
+        branch = "feature/é'$literal;quote"
+        self.git("branch", branch)
+        tip = self.git("rev-parse", branch)
+        (self.repo / "tracked.txt").write_text("newer master\n")
+        self.git("commit", "-am", "advance master")
+        result = self.operation("switch", branch, "")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.git("rev-parse", branch), tip)
+        self.assertIn("branch refs/heads/" + branch, self.git("worktree", "list", "--porcelain"))
+        self.assertEqual((self.root / "completion.status").read_text(), "0\n")
+
+    def test_switch_tracks_the_chosen_remote_when_several_have_the_branch(self):
+        # Git's own guess refuses a name two remotes share; the chosen one wins.
+        branch = "review/their-work"
+        for remote in ("origin", "upstream"):
+            bare = self.root / (remote + ".git")
+            self.git("init", "--bare", "-b", "master", str(bare))
+            self.git("remote", "add", remote, str(bare))
+        self.git("checkout", "-b", branch)
+        (self.repo / "tracked.txt").write_text("their change\n")
+        self.git("commit", "-am", "their change")
+        self.git("push", "upstream", branch)
+        self.git("checkout", "master")
+        self.git("push", "origin", "master", "master:" + branch)
+        self.git("branch", "-D", branch)
+        self.git("fetch", "--all")
+        result = self.operation("switch", branch, "upstream/" + branch)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", branch + "@{upstream}"), "upstream/" + branch)
+        self.assertEqual(self.git("rev-parse", branch), self.git("rev-parse", "upstream/" + branch))
+        self.assertIn("branch refs/heads/" + branch, self.git("worktree", "list", "--porcelain"))
+
+    def test_pull_request_mode_takes_only_a_number(self):
+        result = self.operation("pull-request", "1;touch injected", "")
+        self.assertEqual(result.returncode, 64, result.stdout + result.stderr)
+        self.assertFalse((self.repo / "injected").exists())
+        self.assertEqual(len(self.git("worktree", "list", "--porcelain").split("\n\n")), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

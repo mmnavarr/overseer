@@ -2361,8 +2361,10 @@ function pickProject(cx)
 	end)
 end
 
--- Starts Worktrunk's creation of `job.branch` in a background tab and records
--- `job` for checkJobs. Returns an error message instead when it cannot start.
+-- Starts Worktrunk's creation of `job.branch` (from the base, or with
+-- `job.source` an existing branch or pull request; see wt.creation_command)
+-- in a background tab and records `job` for checkJobs. Returns an error
+-- message instead when it cannot start.
 local function launchCreation(cx, project, job)
 	for _, other in records("jobs") do
 		if other.project == project.id and other.branch == job.branch then
@@ -2371,25 +2373,27 @@ local function launchCreation(cx, project, job)
 	end
 	local id = token()
 	local receipt = tern.plugin.data .. "/creation-" .. id .. ".status"
-	local ready, command = pcall(wt.creation_command, project, job.branch, receipt)
+	local ready, command = pcall(wt.creation_command, project, job, receipt)
 	if not ready then return command end
 	-- A background tab: the panel stays in front while setup runs.
 	local terminal = cx.layout:new_tab({ cwd = project.path, command = command }, { focus = false })
 	if not terminal then return "Could not open the creation terminal." end
 	local tab = cx.session:tab_of(terminal)
-	if tab then cx.layout:name_tab(tab, "Create: " .. job.branch) end
+	if tab then cx.layout:name_tab(tab, (if job.pr then "Open PR #" .. job.pr .. ": " else "Create: ") .. job.branch) end
 	job.kind, job.project, job.receipt, job.pane, job.started = "create", project.id, receipt, terminal, os.time()
 	local jobs = records("jobs")
 	jobs[id] = job
 	tern.kv.set("jobs", jobs)
 	watchJob(id, job)
-	oplog.write("info", { op = "create", event = "started", project = project.name, branch = job.branch })
+	oplog.write("info", { op = "create", event = "started", project = project.name, branch = job.branch,
+		detail = if job.pr then "pull request #" .. job.pr elseif job.track then "tracking " .. job.track
+			elseif job.source == "branch" then "existing branch" else nil })
 	return nil
 end
 
--- The page checked the branch name; this starts the creation. A sub-worktree's
--- parent branch comes from the page, so a refresh still under way after a
--- reload can't lose it.
+-- The page checked the branch name, or resolved the existing branch or pull
+-- request; this starts the creation. A sub-worktree's parent branch comes from
+-- the page, so a refresh still under way after a reload can't lose it.
 local function createFromPage(cx, pane, fields)
 	local project = projectById(fields.project)
 	if not project then pageError(cx, pane, "This project is no longer in Projects."); return end
@@ -2397,8 +2401,12 @@ local function createFromPage(cx, pane, fields)
 	local displayName, nameError = Prefs.displayName(fields.name)
 	if nameError then pageError(cx, pane, nameError); return end
 	if fields.parent and removing(fields.parent) then pageError(cx, pane, "The parent worktree is being deleted."); return end
+	local source = if fields.source == "branch" or fields.source == "pr" then fields.source else nil
+	local pr = if source == "pr" then tonumber(fields.pr) else nil
+	if source == "pr" and not pr then pageError(cx, pane, "Not a pull request number."); return end
 	local launchError = launchCreation(cx, project, {
 		branch = fields.branch, displayName = displayName, parent = fields.parent and fields.parentBranch,
+		source = source, pr = pr, track = if source == "branch" and fields.track ~= "" then fields.track else nil,
 	})
 	if launchError then pageError(cx, pane, launchError); return end
 	closePage(cx, pane)

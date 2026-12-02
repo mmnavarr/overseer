@@ -14,7 +14,7 @@ target=$4
 option=$5
 receipt=$6
 case "$mode" in
-    create) label='Worktree creation' ;;
+    create|switch|pull-request) label='Worktree creation' ;;
     remove|force-remove|remove-with-branch|force-remove-with-branch) label='Worktree removal' ;;
     *) printf 'Unknown operation: %s\n' "$mode" >&2; exit 64 ;;
 esac
@@ -110,10 +110,32 @@ remove_worktree() {
     return "$status"
 }
 
+# An existing branch. A remote one (OPTION, e.g. origin/x) first gets a local
+# branch of that name tracking it; then wt opens the branch as it is.
+switch_branch() {
+    case "$target" in
+        -*) printf 'Refusing a branch name that starts with a dash.\n' >&2; return 64 ;;
+    esac
+    if [ -n "$option" ] && ! git -C "$repo" show-ref --verify --quiet "refs/heads/$target"; then
+        git -C "$repo" branch --track "$target" "refs/remotes/$option" || return 1
+    fi
+    "$wt" -C "$repo" switch --no-cd "$target"
+}
+
+# A pull request by number: wt fetches its branch (a fork's too) and opens it.
+switch_pull_request() {
+    case "$target" in
+        '' | *[!0-9]*) printf 'Not a pull request number: %s\n' "$target" >&2; return 64 ;;
+    esac
+    "$wt" -C "$repo" switch --no-cd "pr:$target"
+}
+
 # No pipeline, substitution, redirection, backgrounding, --yes or --no-hooks:
 # project/user hooks see the original terminal and retain approval prompts.
 case "$mode" in
     create) "$wt" -C "$repo" switch --create --base "$option" --no-cd "$target" ;;
+    switch) switch_branch ;;
+    pull-request) switch_pull_request ;;
     remove) remove_worktree no yes ;;
     force-remove) remove_worktree yes yes ;;
     remove-with-branch) remove_worktree no no ;;

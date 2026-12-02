@@ -2,6 +2,16 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.10.0 (2026-12-01)
+
+### Added
+
+- The New worktree page starts a worktree from one of three places: **New branch** (as before), **Existing branch** (your branches without a worktree, and remote branches you don't have locally, newest first; a remote one gets a local branch tracking it, and nothing is fetched) or **Pull request** (the repository's open pull requests; Worktrunk fetches the branch, a fork's too). Type to filter, ↑↓ to pick. **Create sub-worktree…** offers all three
+
+### Fixed
+
+- **New branch** refuses a name that's already a branch on a remote. Before, Worktrunk only warned and made an unrelated branch of that name from the base branch
+
 ## 2.9.0 (2026-12-01)
 
 ### Changed

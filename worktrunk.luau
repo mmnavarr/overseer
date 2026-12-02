@@ -367,7 +367,7 @@ end
 
 local function branch_error(branch)
 	if type(branch) ~= "string" or branch == "" then
-		return "Enter a new branch name."
+		return "Enter a branch name."
 	end
 	if string.sub(branch, 1, 1) == "-" or string.find(branch, "[%c]") or string.find(branch, "@{-", 1, true) then
 		return "Use a literal branch name without a leading dash, control characters, or @{-n} expansion."
@@ -480,50 +480,11 @@ function M.new_commits(project, from, to, limit, done)
 	end)
 end
 
-function M.validate(project, branch, done)
-	local invalid = branch_error(branch)
-	if invalid then
-		deferred_error(done, invalid)
-		return
-	end
-	git(project.path, { "check-ref-format", "--branch", branch }, function(result, err, cx)
-		if not result then
-			done(nil, err, cx)
-			return
-		end
-		if result.status ~= 0 then
-			done(nil, command_error("Invalid branch name", result), cx)
-			return
-		end
-		git(project.path, { "show-ref", "--verify", "--quiet", "refs/heads/" .. project.base }, function(base, base_err, base_cx)
-			if not base then
-				done(nil, base_err, base_cx)
-				return
-			end
-			if base.status ~= 0 then
-				done(nil, "Local base branch '" .. project.base .. "' is unavailable. Restore it or re-add the project.", base_cx)
-				return
-			end
-			git(project.path, { "show-ref", "--verify", "--quiet", "refs/heads/" .. branch }, function(existing, existing_err, existing_cx)
-				if not existing then
-					done(nil, existing_err, existing_cx)
-				elseif existing.status == 0 then
-					done(nil, "Branch '" .. branch .. "' already exists. Choose a new branch name.", existing_cx)
-				elseif existing.status == 1 then
-					done(true, nil, existing_cx)
-				else
-					done(nil, command_error("Cannot check existing branches", existing), existing_cx)
-				end
-			end)
-		end)
-	end)
-end
-
--- Rechecks the worktree's identity right before a removal, from Git's own
--- worktree list: it takes milliseconds, where `wt list` reads every worktree's
--- status (over a second, and several seconds of CPU, in a large repository).
--- Whether it's clean is local_changes' to say; the helper checks again anyway.
-function M.validate_removal(project, worktree, done)
+-- done({{path, branch?}, …}, err, cx): Git's own worktree list, the primary
+-- checkout first. It takes milliseconds, where `wt list` reads every
+-- worktree's status (over a second, and several seconds of CPU, in a large
+-- repository).
+local function git_worktrees(project, done)
 	git(project.path, { "worktree", "list", "--porcelain", "-z" }, function(result, err, cx)
 		if not result then done(nil, err, cx); return end
 		if result.status ~= 0 then done(nil, command_error("Cannot list worktrees", result), cx); return end
@@ -540,6 +501,177 @@ function M.validate_removal(project, worktree, done)
 			end
 		end
 		if record.path then table.insert(records, record) end
+		done(records, nil, cx)
+	end)
+end
+
+-- Everything an existing branch can be, read from local refs only (nothing is
+-- fetched): done({locals = {[name] = date}, remotes = {{ref = "origin/x",
+-- remote, branch, date}, …}, order = {{local = name} | {remote = index}, …}
+-- newest commit first, worktrees = {[branch] = path}}, err, cx). Remote names
+-- may hold slashes, so a remote ref is split at the longest remote it starts with.
+local function branch_refs(project, done)
+	git(project.path, { "remote" }, function(remotes, err, cx)
+		if not remotes then done(nil, err, cx); return end
+		if remotes.status ~= 0 then done(nil, command_error("Cannot list remotes", remotes), cx); return end
+		local names = {}
+		for name in string.gmatch(remotes.stdout, "[^\n]+") do table.insert(names, name) end
+		table.sort(names, function(a, b) return #a > #b end)
+		git(project.path, {
+			"for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(committerdate:unix)%09%(symref)",
+			"refs/heads/", "refs/remotes/",
+		}, function(refs, refs_err, refs_cx)
+			if not refs then done(nil, refs_err, refs_cx); return end
+			if refs.status ~= 0 then done(nil, command_error("Cannot list branches", refs), refs_cx); return end
+			local found = { locals = {}, remotes = {}, order = {}, worktrees = {} }
+			for ref, date, symref in string.gmatch(refs.stdout, "([^\t\n]+)\t(%d*)\t([^\n]*)\n") do
+				local when = tonumber(date) or 0
+				local name = string.match(ref, "^refs/heads/(.+)$")
+				if name then
+					found.locals[name] = when
+					table.insert(found.order, { ["local"] = name })
+				elseif symref == "" then
+					-- refs/remotes/<remote>/HEAD is a symref and never a branch.
+					local rest = string.sub(ref, 14)
+					for _, remote in names do
+						if string.sub(rest, 1, #remote + 1) == remote .. "/" then
+							table.insert(found.remotes, { ref = rest, remote = remote, branch = string.sub(rest, #remote + 2), date = when })
+							table.insert(found.order, { remote = #found.remotes })
+							break
+						end
+					end
+				end
+			end
+			git_worktrees(project, function(trees, trees_err, trees_cx)
+				if not trees then done(nil, trees_err, trees_cx); return end
+				for _, tree in trees do
+					if tree.branch then found.worktrees[tree.branch] = tree.path end
+				end
+				done(found, nil, trees_cx)
+			end)
+		end)
+	end)
+end
+
+local function remote_matches(refs, branch)
+	local hits = {}
+	for _, remote in refs.remotes do
+		if remote.branch == branch then table.insert(hits, remote.ref) end
+	end
+	return hits
+end
+
+-- A new branch starts from the base, so its name must be free here and on
+-- every remote: given a remote branch's name, `wt switch --create` only warns
+-- and makes an unrelated branch of that name from the base.
+function M.validate(project, branch, done)
+	local invalid = branch_error(branch)
+	if invalid then
+		deferred_error(done, invalid)
+		return
+	end
+	git(project.path, { "check-ref-format", "--branch", branch }, function(result, err, cx)
+		if not result then
+			done(nil, err, cx)
+			return
+		end
+		if result.status ~= 0 then
+			done(nil, command_error("Invalid branch name", result), cx)
+			return
+		end
+		branch_refs(project, function(refs, refs_err, refs_cx)
+			if not refs then
+				done(nil, refs_err, refs_cx)
+			elseif not refs.locals[project.base] then
+				done(nil, "Local base branch '" .. project.base .. "' is unavailable. Restore it or re-add the project.", refs_cx)
+			elseif refs.locals[branch] then
+				done(nil, "Branch '" .. branch .. "' already exists. Open it as an existing branch, or choose a new name.", refs_cx)
+			else
+				local remote = remote_matches(refs, branch)[1]
+				if remote then
+					done(nil, "'" .. branch .. "' is already a branch on the remote (" .. remote
+						.. "). Open it as an existing branch, or choose a new name.", refs_cx)
+				else
+					done(true, nil, refs_cx)
+				end
+			end
+		end)
+	end)
+end
+
+-- Branches a worktree can open as they are, newest commit first:
+-- done({{label, branch, track?, date}, …}, err, cx). Local branches without a
+-- worktree, then (in the same order) remote branches with no local branch of
+-- that name; `track` is the remote branch a local one would be made from.
+function M.branch_choices(project, done)
+	branch_refs(project, function(refs, err, cx)
+		if not refs then done(nil, err, cx); return end
+		local choices = {}
+		for _, entry in refs.order do
+			local name = entry["local"]
+			if name then
+				if not refs.worktrees[name] then
+					table.insert(choices, { label = name, branch = name, date = refs.locals[name] })
+				end
+			else
+				local remote = refs.remotes[entry.remote]
+				if not refs.locals[remote.branch] then
+					table.insert(choices, { label = remote.ref, branch = remote.branch, track = remote.ref, date = remote.date })
+				end
+			end
+		end
+		done(choices, nil, cx)
+	end)
+end
+
+-- What an existing branch typed as `text` opens: done({branch, track?}, err, cx).
+-- `text` is a local branch, a remote branch (`origin/x`), or the bare name of a
+-- branch on one remote. Read-only; a remote branch gets its local branch when
+-- the creation runs.
+function M.resolve_branch(project, text, done)
+	local invalid = branch_error(text)
+	if invalid then
+		deferred_error(done, invalid)
+		return
+	end
+	branch_refs(project, function(refs, err, cx)
+		if not refs then done(nil, err, cx); return end
+		local function open(branch, track)
+			local path = refs.worktrees[branch]
+			if path then
+				done(nil, "Branch '" .. branch .. "' already has a worktree at " .. path .. ".", cx)
+			else
+				done({ branch = branch, track = track }, nil, cx)
+			end
+		end
+		if refs.locals[text] then open(text); return end
+		for _, remote in refs.remotes do
+			if remote.ref == text then
+				if refs.locals[remote.branch] then
+					done(nil, "There's already a local branch '" .. remote.branch .. "'. Open that one, or rename it first.", cx)
+				else
+					open(remote.branch, remote.ref)
+				end
+				return
+			end
+		end
+		local hits = remote_matches(refs, text)
+		if #hits == 1 then
+			open(text, hits[1])
+		elseif #hits > 1 then
+			done(nil, "'" .. text .. "' is on " .. table.concat(hits, " and ") .. ". Pick one from the list.", cx)
+		else
+			done(nil, "No branch '" .. text .. "' here or on a remote. Overseer doesn't fetch: fetch it first, or start a new branch.", cx)
+		end
+	end)
+end
+
+-- Rechecks the worktree's identity right before a removal, from Git's own
+-- worktree list. Whether it's clean is local_changes' to say; the helper
+-- checks again anyway.
+function M.validate_removal(project, worktree, done)
+	git_worktrees(project, function(records, err, cx)
+		if not records then done(nil, err, cx); return end
 		for index, current in records do
 			if current.path == worktree.path then
 				-- Git lists the primary checkout first.
@@ -621,10 +753,20 @@ local function operation_command(mode, project, target, option, receipt)
 	return "/bin/bash -c '" .. table.concat(program) .. "'"
 end
 
-function M.creation_command(project, branch, receipt)
-	local invalid = branch_error(branch)
+-- job: {branch, source?, track?, pr?}. No source makes `branch` from the
+-- project's base; "branch" opens an existing branch (first making a local
+-- branch tracking `track`, a remote branch, when there is one); "pr" opens
+-- pull request `pr`, whose branch Worktrunk fetches.
+function M.creation_command(project, job, receipt)
+	local invalid = branch_error(job.branch)
 	if invalid then error(invalid, 0) end
-	return operation_command("create", project, branch, project.base, receipt)
+	if job.source == "pr" then
+		if type(job.pr) ~= "number" or job.pr < 1 or job.pr % 1 ~= 0 then error("Not a pull request number.", 0) end
+		return operation_command("pull-request", project, tostring(job.pr), "", receipt)
+	elseif job.source == "branch" then
+		return operation_command("switch", project, job.branch, job.track or "", receipt)
+	end
+	return operation_command("create", project, job.branch, project.base, receipt)
 end
 
 -- `force` removes uncommitted and untracked files too; only after you confirmed them.
@@ -643,6 +785,133 @@ local function github_repo(url)
 	if not owner then return nil end
 	name = string.gsub(name, "%.git$", "")
 	return owner, name
+end
+
+-- done(repo, err, cx, gh): origin's GitHub repository ("owner/name") and the
+-- `gh` that reaches it.
+local function github_origin(project, done)
+	local gh = find_executable("gh")
+	if not gh then
+		deferred_error(done, "GitHub CLI (gh) isn't installed. Settings › Integrations sets it up.")
+		return
+	end
+	git(project.path, { "remote", "get-url", "origin" }, function(remote, err, cx)
+		if not remote then done(nil, err, cx); return end
+		local owner, name = github_repo(output_line(remote.stdout))
+		if remote.status ~= 0 or not owner then done(nil, "This project's origin isn't a GitHub repository.", cx); return end
+		done(owner .. "/" .. name, nil, cx, gh)
+	end)
+end
+
+-- The repository's open pull requests, newest first (gh's order), at most 100:
+-- done({{number, title, branch, author, draft, fork, owner}, …}, err, cx,
+-- worktrees = {[branch] = path}). Read-only.
+function M.pull_request_choices(project, done)
+	github_origin(project, function(repo, err, cx, gh)
+		if not repo then done(nil, err, cx); return end
+		run({
+			gh, "pr", "list", "--repo", repo, "--state", "open", "--limit", "100",
+			"--json", "number,title,headRefName,author,isDraft,isCrossRepository,headRepositoryOwner",
+		}, function(result, run_err, list_cx)
+			if not result then done(nil, run_err, list_cx); return end
+			if result.status ~= 0 then done(nil, command_error("GitHub lookup failed", result), list_cx); return end
+			local ok, value = pcall(tern.json.decode, result.stdout)
+			if not ok or type(value) ~= "table" then done(nil, "GitHub returned an unexpected response", list_cx); return end
+			local prs = {}
+			for _, pr in value do
+				if type(pr) == "table" and type(pr.number) == "number" and type(pr.headRefName) == "string" then
+					table.insert(prs, {
+						number = pr.number, title = if type(pr.title) == "string" then pr.title else "",
+						branch = pr.headRefName, draft = pr.isDraft == true, fork = pr.isCrossRepository == true,
+						author = type(pr.author) == "table" and pr.author.login or nil,
+						owner = type(pr.headRepositoryOwner) == "table" and pr.headRepositoryOwner.login or nil,
+					})
+				end
+			end
+			git_worktrees(project, function(trees, _trees_err, trees_cx)
+				local worktrees = {}
+				for _, tree in trees or {} do
+					if tree.branch then worktrees[tree.branch] = tree.path end
+				end
+				done(prs, nil, trees_cx, worktrees)
+			end)
+		end)
+	end)
+end
+
+-- Which local branch `wt switch pr:<n>` will use, as Worktrunk 0.81 picks it:
+-- the PR's head branch name, except that a fork's PR whose name is a local
+-- branch tracking something else gets `<fork owner>/<name>`. done(branch, err, cx)
+local function pull_request_branch(project, pr, done)
+	if not pr.isCrossRepository then
+		budget.later("pull request branch", 0, function(cx) done(pr.headRefName, nil, cx) end)
+		return
+	end
+	local function free(name, next)
+		git(project.path, { "config", "--get", "branch." .. name .. ".merge" }, function(merge, err, cx)
+			if not merge then done(nil, err, cx); return end
+			if merge.status == 0 then
+				next(output_line(merge.stdout) == "refs/pull/" .. pr.number .. "/head", cx)
+				return
+			end
+			git(project.path, { "show-ref", "--verify", "--quiet", "refs/heads/" .. name }, function(exists, exists_err, exists_cx)
+				if not exists then done(nil, exists_err, exists_cx); return end
+				next(exists.status ~= 0, exists_cx)
+			end)
+		end)
+	end
+	local owner = type(pr.headRepositoryOwner) == "table" and pr.headRepositoryOwner.login or nil
+	free(pr.headRefName, function(ok, cx)
+		if ok then done(pr.headRefName, nil, cx); return end
+		if not owner then done(nil, "A local branch '" .. pr.headRefName .. "' is in the way. Rename it first.", cx); return end
+		local prefixed = owner .. "/" .. pr.headRefName
+		free(prefixed, function(prefixedOk, next_cx)
+			if prefixedOk then done(prefixed, nil, next_cx); return end
+			done(nil, "Local branches '" .. pr.headRefName .. "' and '" .. prefixed .. "' are in the way. Rename one first.", next_cx)
+		end)
+	end)
+end
+
+-- What opening pull request `number` makes: done({number, title, branch}, err, cx).
+-- Only open PRs, and only ones without a worktree yet. Read-only.
+function M.resolve_pull_request(project, number, done)
+	if type(number) ~= "number" or number < 1 or number % 1 ~= 0 then
+		deferred_error(done, "Enter a pull request number, or pick one from the list.")
+		return
+	end
+	github_origin(project, function(repo, err, cx, gh)
+		if not repo then done(nil, err, cx); return end
+		run({
+			gh, "pr", "view", tostring(number), "--repo", repo,
+			"--json", "number,title,state,headRefName,isCrossRepository,headRepositoryOwner",
+		}, function(result, run_err, view_cx)
+			if not result then done(nil, run_err, view_cx); return end
+			if result.status ~= 0 then done(nil, command_error("Couldn't find pull request #" .. number, result), view_cx); return end
+			local ok, pr = pcall(tern.json.decode, result.stdout)
+			if not ok or type(pr) ~= "table" or type(pr.headRefName) ~= "string" or branch_error(pr.headRefName) then
+				done(nil, "GitHub returned an unexpected response", view_cx)
+				return
+			end
+			if pr.state ~= "OPEN" then
+				done(nil, "Pull request #" .. number .. " is " .. string.lower(tostring(pr.state))
+					.. ". If its branch is still there, open it as an existing branch.", view_cx)
+				return
+			end
+			pull_request_branch(project, pr, function(branch, branch_err, branch_cx)
+				if not branch then done(nil, branch_err, branch_cx); return end
+				git_worktrees(project, function(trees, trees_err, trees_cx)
+					if not trees then done(nil, trees_err, trees_cx); return end
+					for _, tree in trees do
+						if tree.branch == branch then
+							done(nil, "Pull request #" .. number .. " is already open at " .. tree.path .. ".", trees_cx)
+							return
+						end
+					end
+					done({ number = number, title = if type(pr.title) == "string" then pr.title else "", branch = branch }, nil, trees_cx)
+				end)
+			end)
+		end)
+	end)
 end
 
 local PR_FIELDS = "nodes { ... on PullRequest { number state isDraft url updatedAt headRefName } }"
