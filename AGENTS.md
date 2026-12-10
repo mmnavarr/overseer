@@ -336,7 +336,7 @@ Other conventions:
 
 ## Known limitations
 
-- macOS only (folder picker, paths, Tern desktop).
+- macOS only (paths, Tern desktop). The folder picker falls back to Tern's own on other hosts.
 - Visualize PR fails on PRs whose diff exceeds GitHub's 20,000-line API limit (`gh pr diff` returns HTTP 406). The tab shows the error.
 - The panel moves into each tab you switch to, so every switch animates briefly and resizes the terminals in both tabs (full-screen programs redraw). In a tab split top-and-bottom it sits beside the top half.
 - A plugin reload during a Visualize PR run, including the one Tern does when you edit a file in a linked plugin, ends the run and leaves its tab on the progress message. Run it again.

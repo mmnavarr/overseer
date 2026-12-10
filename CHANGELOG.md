@@ -2,6 +2,12 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.12.0 (unreleased)
+
+### Added
+
+- Adding a project works on a host other than a Mac (Linux, Windows), where macOS's folder picker doesn't exist: **+**, **Add your first project** and the **Add project** command open Tern's own picker instead, listing one folder per step with **Use this folder**, **Type a path…** and **..** to walk the tree. macOS keeps the native dialog
+
 ## 2.11.0 (2026-12-02)
 
 ### Added
