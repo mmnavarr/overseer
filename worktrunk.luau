@@ -20,14 +20,11 @@ function M.spawn(argv, options, fn)
 	end
 end
 
--- Lists the entries directly in `path`, one per line, for the folder picker on
--- a host without macOS's. find only lists them; the caller tells folders from
--- files. Running it as a process keeps a directory with thousands of entries
--- out of the window's 50 ms budget.
-function M.entries(path, done)
-	M.spawn({ "find", path, "-mindepth", "1", "-maxdepth", "1" }, { timeout_ms = 5000 }, function(result, cx, err)
-		done(result, cx, err)
-	end)
+-- The folders directly in `path` (symlinks to folders too; hidden ones left
+-- out), one path per line, for the folder picker on a host without macOS's.
+-- `path` is absolute, so find never reads it as an option.
+function M.folders(path, done)
+	M.spawn({ "find", "-L", path, "-mindepth", "1", "-maxdepth", "1", "-type", "d", "!", "-name", ".*" }, { timeout_ms = 5000 }, done)
 end
 
 local function run(argv, done, cwd)

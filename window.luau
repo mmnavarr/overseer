@@ -2367,49 +2367,55 @@ function pickProject(cx)
 			if dir:sub(-1) == "/" then return dir .. name end
 			return dir .. "/" .. name
 		end
-		-- The names sorted, keeping the folders among them, at most 400.
-		local function folders(names, path)
-			table.sort(names)
+		-- At most 400 of the folder names, sorted, as paths in `path`.
+		local function first(names, path)
+			table.sort(names, function(a, b) return a:lower() < b:lower() end)
 			local kept = {}
 			for _, name in names do
-				local child = join(path, name)
-				-- A trailing slash makes exists() follow links and reject files.
-				if tern.fs.exists(child .. "/") then table.insert(kept, child) end
+				table.insert(kept, join(path, name))
 				if #kept >= 400 then break end
 			end
 			return kept
 		end
-		-- The folders directly in `path`, listed in a process: the window's
-		-- 50 ms budget is no place to read a directory with thousands of
-		-- entries. find only lists them; folders() tells folders from files.
+		-- The folders directly in `path`, hidden ones left out as macOS's
+		-- dialog does (Type a path… still reaches them). find lists them in a
+		-- process and tells folders from files itself, so a directory with
+		-- thousands of entries costs the window's 50 ms budget only the parse.
 		local function list(path, done)
-			wt.entries(path, function(result, nextCx, startErr)
+			wt.folders(path, function(result, nextCx, startErr)
 				if not nextCx then return end
+				local names = {}
 				if not result then
 					-- No find on this host (unusual): read the one folder here.
-					local ok, names = pcall(tern.fs.list, path)
-					if not ok then done(nextCx, nil, startErr .. " / " .. tostring(names)); return end
-					done(nextCx, folders(names, path), nil)
-					return
-				end
-				if result.status ~= 0 and (result.stdout or "") == "" then
+					local ok, entries = pcall(tern.fs.list, path)
+					if not ok then done(nextCx, nil, startErr .. " / " .. tostring(entries)); return end
+					for _, name in entries do
+						-- A trailing slash makes exists() follow links and reject files.
+						if name:sub(1, 1) ~= "." and tern.fs.exists(join(path, name) .. "/") then table.insert(names, name) end
+						if #names >= 2000 then break end
+					end
+				elseif result.status ~= 0 and (result.stdout or "") == "" then
 					done(nextCx, nil, (result.stderr or ""):match("^%s*(.-)%s*$"))
 					return
+				else
+					for line in (result.stdout or ""):gmatch("[^\n]+") do
+						table.insert(names, line:match("([^/]+)$") or line)
+						if #names >= 2000 then break end
+					end
 				end
-				local names = {}
-				for line in (result.stdout or ""):gmatch("[^\n]+") do
-					table.insert(names, line:match("([^/]+)$") or line)
-					if #names >= 2000 then break end
-				end
-				done(nextCx, folders(names, path), nil)
+				done(nextCx, first(names, path), nil)
 			end)
 		end
 		-- One folder per pick, every row carrying its path, so the chain keeps
 		-- no state. A non-repository choice reopens it where the person was.
 		local at
 		at = function(path)
-			path = path:gsub("/+$", "")
-			if path == "" then path = "/" end
+			-- Absolute, without `.`, `..` or doubled and trailing slashes.
+			local parts = {}
+			for part in path:gmatch("[^/]+") do
+				if part == ".." then table.remove(parts) elseif part ~= "." then table.insert(parts, part) end
+			end
+			path = "/" .. table.concat(parts, "/")
 			list(path, function(nextCx, here, err)
 				if not here then
 					picking = false
@@ -2421,8 +2427,8 @@ function pickProject(cx)
 					{ label = "Type a path…", detail = "Jump straight to a folder", icon = "keyboard", act = "type", path = path },
 				}
 				local parent = path:match("^(.*)/[^/]+$")
-				if parent == "" then parent = "/" end
-				if parent and parent ~= "/" and parent ~= path then
+				if parent then
+					if parent == "" then parent = "/" end
 					table.insert(items, { label = "..", detail = parent, icon = "arrow-up", act = "into", path = parent })
 				end
 				for _, folder in here do
@@ -2446,6 +2452,8 @@ function pickProject(cx)
 								local typed = text:gsub("^%s+", ""):gsub("%s+$", "")
 								local home = tern.getenv("HOME")
 								if home and typed:sub(1, 1) == "~" then typed = home .. typed:sub(2) end
+								-- A relative path starts from the folder shown.
+								if typed ~= "" and typed:sub(1, 1) ~= "/" then typed = join(item.path, typed) end
 								local isFile = typed ~= "" and tern.fs.exists(typed) and not tern.fs.exists(typed .. "/")
 								if typed == "" or (not isFile and not tern.fs.exists(typed)) then
 									if typed ~= "" then report(typedCx, "No such folder: " .. typed, "Folder picker") end
