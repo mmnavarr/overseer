@@ -333,6 +333,7 @@ Other conventions:
 - After changing an icon, run `python3 icons/generate-css.py`.
 - Bump `version` in `plugin.toml` for user-visible changes and add an entry to [`CHANGELOG.md`](CHANGELOG.md). A change to how the panel or its state is structured is a major version.
 - Keep external commands in `worktrunk.luau` as argv arrays. Shell is only used where a redirect is needed, with arguments as `$0…$n`.
+- Start every selector in `styles.css` (and `icons/generate-css.py`'s `REGION`) with `.sf-main`, the view's region: since Tern 0.9.55 its base view sheet is `@scope (.sf-region)`, and a scoped rule beats an unscoped plugin rule of equal specificity, so a bare `[data-role=…]` loses to classes like `.gap-none` that Tern puts on every row and column. A block's root node can carry its role on the region itself, so page roots also need the compound `.sf-main[data-role=…]`.
 
 ## Known limitations
 

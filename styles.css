@@ -1,10 +1,17 @@
 /* Buttons, badges, cards, menus, empty states and the shimmer are Tern's own
    kinds and carry no CSS here. What's left is the panel's layout, its status
-   marks and the brand icons (icons.css). */
+   marks and the brand icons (icons.css).
+
+   Every rule starts with `.sf-main`, the region Tern draws a view in. Tern
+   0.9.55 put its base view sheet in `@scope (.sf-region)`, and a scoped rule
+   now beats an unscoped one of equal specificity, so a bare
+   `[data-role=…]` lost to the `.gap-none` class Tern puts on every row and
+   column (rows lost their gaps, clickable rows their stretch). The extra class
+   outranks Tern's one-class rules on every Tern version. */
 
 /* The panel is a canvas, which has no `font` prop: set people's text in the UI
    face here, and machine strings (branches, paths) back in mono below. */
-[data-role='overseer.navigator'] {
+.sf-main [data-role='overseer.navigator'] {
   gap: 10px;
   color: var(--t1);
   font: 400 13px/18px var(--sans);
@@ -20,24 +27,24 @@
 .sf-main:has(> [data-role='overseer.navigator']) {
   padding-right: var(--tv-px);
 }
-[data-role='overseer.header'],
-[data-role='overseer.projectHeader'] {
+.sf-main [data-role='overseer.header'],
+.sf-main [data-role='overseer.projectHeader'] {
   align-items: center;
   gap: 6px;
 }
-[data-role='overseer.heading'] {
+.sf-main [data-role='overseer.heading'] {
   font-weight: 600;
   font-size: 14px;
 }
 /* Custom outline button icons (icons.css): Tern's gear has its hole below the
    middle, Tern has no coffee icon, and an emoji label makes the Ice Box button
    wider than its toolbar neighbors. Drawn in the 12px box Tern's icons use. */
-[data-role='overseer.settingsButton']::before,
-[data-role='overseer.awakeButton']::before,
-[data-role='overseer.awakeButtonArmed']::before,
-[data-role='overseer.awakeButtonActive']::before,
-[data-role='overseer.iceboxButton']::before,
-[data-role='overseer.iceboxButtonActive']::before {
+.sf-main [data-role='overseer.settingsButton']::before,
+.sf-main [data-role='overseer.awakeButton']::before,
+.sf-main [data-role='overseer.awakeButtonArmed']::before,
+.sf-main [data-role='overseer.awakeButtonActive']::before,
+.sf-main [data-role='overseer.iceboxButton']::before,
+.sf-main [data-role='overseer.iceboxButtonActive']::before {
   content: '';
   flex: none;
   width: 12px;
@@ -46,24 +53,24 @@
   background-repeat: no-repeat;
   background-size: 12px 12px;
 }
-[data-role='overseer.project'] {
+.sf-main [data-role='overseer.project'] {
   gap: 2px;
 }
-[data-role='overseer.projectHeader'] {
+.sf-main [data-role='overseer.projectHeader'] {
   padding: 0 0 2px;
 }
-[data-role='overseer.projectToggle'] {
+.sf-main [data-role='overseer.projectToggle'] {
   gap: 4px;
   min-width: 0;
   padding: 2px 6px 2px 2px;
   border-radius: var(--r-chip);
   color: var(--t2);
 }
-[data-role='overseer.projectToggle']:hover {
+.sf-main [data-role='overseer.projectToggle']:hover {
   color: var(--t1);
   background: var(--l1);
 }
-[data-role='overseer.projectName'] {
+.sf-main [data-role='overseer.projectName'] {
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -73,41 +80,41 @@
 /* A worktree and its tabs form one group, highlighted together when active.
    The mark is our own `active`, not Tern's `pick`, whose accent bar at the
    node's left would stand in a sub-worktree's tree lines. */
-[data-role='overseer.worktree'] {
+.sf-main [data-role='overseer.worktree'] {
   gap: 0;
   padding: 2px 4px;
   border-radius: 10px;
 }
-[data-role='overseer.worktree']:hover {
+.sf-main [data-role='overseer.worktree']:hover {
   background: var(--l1);
 }
-[data-role='overseer.worktree'][data-mark='active'] {
+.sf-main [data-role='overseer.worktree'][data-mark='active'] {
   background: rgb(from var(--accent) r g b / 9%);
   box-shadow: inset 0 0 0 1px rgb(from var(--accent) r g b / 28%);
 }
 /* Tern (seen on 0.9.41) sizes clickable nodes to their content; stretch them
    so the spacer pushes badges and link icons to the right edge. */
-[data-role='overseer.worktreeRow'] {
+.sf-main [data-role='overseer.worktreeRow'] {
   align-self: stretch;
   gap: 1px;
   padding: 4px 8px;
   border-radius: 7px;
 }
-[data-role='overseer.worktreeHead'] {
+.sf-main [data-role='overseer.worktreeHead'] {
   align-items: center;
   gap: 8px;
 }
-[data-role='overseer.branch'],
-[data-role='overseer.tabName'] {
+.sf-main [data-role='overseer.branch'],
+.sf-main [data-role='overseer.tabName'] {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[data-role='overseer.branch'] {
+.sf-main [data-role='overseer.branch'] {
   font-weight: 500;
 }
-[data-role='overseer.worktreeSubtitle'] {
+.sf-main [data-role='overseer.worktreeSubtitle'] {
   color: var(--t3);
   font-family: var(--mono);
   font-size: 11.5px;
@@ -116,7 +123,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[data-role='overseer.tabRow'] {
+.sf-main [data-role='overseer.tabRow'] {
   align-self: stretch;
   align-items: center;
   gap: 8px;
@@ -126,7 +133,7 @@
   color: var(--t2);
   font-size: 12.5px;
 }
-[data-role='overseer.tabRow'].sf-act:hover {
+.sf-main [data-role='overseer.tabRow'].sf-act:hover {
   color: var(--t1);
   background: var(--l1);
 }
@@ -136,14 +143,14 @@
    with the start of the parent's name. The last child's elbow
    ends the line. The colour is opaque: a translucent hairline picks up the
    glass behind the panel. */
-[data-role='overseer.lineage'] {
+.sf-main [data-role='overseer.lineage'] {
   --overseer-tree: color-mix(in srgb, var(--t3), var(--t4));
   gap: 0;
 }
-[data-role='overseer.lineage'] > [data-role='overseer.worktree'] {
+.sf-main [data-role='overseer.lineage'] > [data-role='overseer.worktree'] {
   position: relative;
 }
-[data-role='overseer.lineage'] > [data-role='overseer.worktree']::after {
+.sf-main [data-role='overseer.lineage'] > [data-role='overseer.worktree']::after {
   content: '';
   position: absolute;
   left: 17.5px;
@@ -151,18 +158,18 @@
   bottom: 0;
   border-left: 1px solid var(--overseer-tree);
 }
-[data-role='overseer.children'] {
+.sf-main [data-role='overseer.children'] {
   gap: 0;
   margin: 0 0 2px 18px;
   padding-left: 2px;
 }
-[data-role='overseer.children'] > [data-role='overseer.worktree'] {
+.sf-main [data-role='overseer.children'] > [data-role='overseer.worktree'] {
   position: relative;
 }
 /* A child's dot sits 12px in and centres 13px down its group (its rows are
    2px tighter than a top-level one's). The elbow starts on the trunk, 2.5px
    left of the group. */
-[data-role='overseer.children'] > [data-role='overseer.worktree']::before {
+.sf-main [data-role='overseer.children'] > [data-role='overseer.worktree']::before {
   content: '';
   position: absolute;
   left: -2.5px;
@@ -173,7 +180,7 @@
   border-bottom: 1px solid var(--overseer-tree);
   border-bottom-left-radius: 6px;
 }
-[data-role='overseer.children'] > [data-role='overseer.worktree']:not(:last-child)::after {
+.sf-main [data-role='overseer.children'] > [data-role='overseer.worktree']:not(:last-child)::after {
   content: '';
   position: absolute;
   left: -2.5px;
@@ -181,72 +188,72 @@
   bottom: 0;
   border-left: 1px solid var(--overseer-tree);
 }
-[data-role='overseer.children'] [data-role='overseer.worktreeRow'] {
+.sf-main [data-role='overseer.children'] [data-role='overseer.worktreeRow'] {
   padding-top: 2px;
   padding-bottom: 2px;
 }
 
 /* Every worktree status indicator (dot, mark or 🧊) fills the same 12px
    square, so branch names line up whatever state a row is in. */
-[data-role='overseer.dotOpen'],
-[data-role='overseer.dotIdle'],
-[data-role='overseer.dotBusy'],
-[data-role='overseer.dotCreating'],
-[data-role='overseer.dotDeleting'],
-[data-role='overseer.dotAgent'],
-[data-role='overseer.statusWaiting'],
-[data-role='overseer.statusFailed'],
-[data-role='overseer.statusDone'],
-[data-role='overseer.iceMark'] {
+.sf-main [data-role='overseer.dotOpen'],
+.sf-main [data-role='overseer.dotIdle'],
+.sf-main [data-role='overseer.dotBusy'],
+.sf-main [data-role='overseer.dotCreating'],
+.sf-main [data-role='overseer.dotDeleting'],
+.sf-main [data-role='overseer.dotAgent'],
+.sf-main [data-role='overseer.statusWaiting'],
+.sf-main [data-role='overseer.statusFailed'],
+.sf-main [data-role='overseer.statusDone'],
+.sf-main [data-role='overseer.iceMark'] {
   width: 12px;
   height: 12px;
   min-width: 12px;
   box-sizing: border-box;
 }
-[data-role='overseer.dotOpen'],
-[data-role='overseer.dotIdle'],
-[data-role='overseer.dotBusy'],
-[data-role='overseer.dotCreating'],
-[data-role='overseer.dotDeleting'],
-[data-role='overseer.dotAgent'],
-[data-role='overseer.dotTab'],
-[data-role='overseer.dotTabAgent'],
-[data-role='overseer.dotTabWaiting'],
-[data-role='overseer.dotTabDone'],
-[data-role='overseer.dotTabBusy'],
-[data-role='overseer.dotTabFailed'] {
+.sf-main [data-role='overseer.dotOpen'],
+.sf-main [data-role='overseer.dotIdle'],
+.sf-main [data-role='overseer.dotBusy'],
+.sf-main [data-role='overseer.dotCreating'],
+.sf-main [data-role='overseer.dotDeleting'],
+.sf-main [data-role='overseer.dotAgent'],
+.sf-main [data-role='overseer.dotTab'],
+.sf-main [data-role='overseer.dotTabAgent'],
+.sf-main [data-role='overseer.dotTabWaiting'],
+.sf-main [data-role='overseer.dotTabDone'],
+.sf-main [data-role='overseer.dotTabBusy'],
+.sf-main [data-role='overseer.dotTabFailed'] {
   border-radius: 50%;
 }
-[data-role='overseer.dotOpen'] {
+.sf-main [data-role='overseer.dotOpen'] {
   background: var(--ok);
 }
-[data-role='overseer.dotIdle'] {
+.sf-main [data-role='overseer.dotIdle'] {
   box-shadow: inset 0 0 0 1.5px var(--t4);
 }
-[data-role='overseer.dotBusy'] {
+.sf-main [data-role='overseer.dotBusy'] {
   background: var(--warn);
 }
 /* Live work pulses: green while an agent works, amber while setup creates the
    worktree, red while it's being deleted. */
-[data-role='overseer.dotAgent'] {
+.sf-main [data-role='overseer.dotAgent'] {
   background: var(--ok);
   animation: overseer-pulse-ok 1.6s ease-out infinite;
 }
 /* A working agent's tab dot: a soft glow rather than the row's ring. It's a
    drop-shadow, which follows the painted circle, so it stays round and centred
    wherever Tern snaps the dot's box. */
-[data-role='overseer.dotTabAgent'] {
+.sf-main [data-role='overseer.dotTabAgent'] {
   animation: overseer-pulse-tab 1.6s ease-in-out infinite;
 }
 @keyframes overseer-pulse-tab {
   0%, 100% { filter: drop-shadow(0 0 0 rgb(from var(--ok) r g b / 0%)); }
   50% { filter: drop-shadow(0 0 3px rgb(from var(--ok) r g b / 100%)); }
 }
-[data-role='overseer.dotCreating'] {
+.sf-main [data-role='overseer.dotCreating'] {
   background: var(--warn);
   animation: overseer-pulse-warn 1.6s ease-out infinite;
 }
-[data-role='overseer.dotDeleting'] {
+.sf-main [data-role='overseer.dotDeleting'] {
   background: var(--bad);
   animation: overseer-pulse-bad 1.2s ease-out infinite;
 }
@@ -265,30 +272,30 @@
 /* States that need you: a filled circle in the state's colour with its glyph
    on top (amber ? asked something, red ! turn failed). The glyph is an SVG
    over the themed colour. */
-[data-role='overseer.statusWaiting'],
-[data-role='overseer.statusFailed'] {
+.sf-main [data-role='overseer.statusWaiting'],
+.sf-main [data-role='overseer.statusFailed'] {
   border-radius: 50%;
   background-position: center;
   background-repeat: no-repeat;
   background-size: 11px 11px;
 }
-[data-role='overseer.statusWaiting'] {
+.sf-main [data-role='overseer.statusWaiting'] {
   background-color: var(--warn);
   background-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2216%22%20height=%2216%22%20viewBox=%220%200%2016%2016%22%20fill=%22none%22%20stroke=%22%231c1d21%22%20stroke-width=%222.2%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M6.1%206.2a2%202%200%201%201%202.7%201.9c-.5.2-.8.6-.8%201.1v.3%22/%3E%3Cpath%20d=%22M8%2011.9h.01%22%20stroke-width=%222.6%22/%3E%3C/svg%3E");
 }
-[data-role='overseer.statusFailed'] {
+.sf-main [data-role='overseer.statusFailed'] {
   background-color: var(--bad);
   background-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2216%22%20height=%2216%22%20viewBox=%220%200%2016%2016%22%20fill=%22none%22%20stroke=%22%23ffffff%22%20stroke-width=%222.2%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M8%204.4v4.3%22/%3E%3Cpath%20d=%22M8%2011.7h.01%22%20stroke-width=%222.6%22/%3E%3C/svg%3E");
 }
 /* Finished out of sight: a bare check in the theme's green, no circle, so it
    doesn't read as the plain green dot of an open session. Drawn with borders
    rather than an SVG so its colour follows the theme's --ok. */
-[data-role='overseer.statusDone'] {
+.sf-main [data-role='overseer.statusDone'] {
   position: relative;
 }
 /* An L of borders, turned 45°: 5.4 by 10.4 px with 2.2 px sides, which
    draws a check about 11 px wide, centred in the 12 px box. */
-[data-role='overseer.statusDone']::before {
+.sf-main [data-role='overseer.statusDone']::before {
   content: '';
   position: absolute;
   box-sizing: border-box;
@@ -302,27 +309,27 @@
   transform: rotate(45deg);
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-role='overseer.dotAgent'],
-  [data-role='overseer.dotTabAgent'],
-  [data-role='overseer.dotCreating'],
-  [data-role='overseer.dotDeleting'] {
+  .sf-main [data-role='overseer.dotAgent'],
+  .sf-main [data-role='overseer.dotTabAgent'],
+  .sf-main [data-role='overseer.dotCreating'],
+  .sf-main [data-role='overseer.dotDeleting'] {
     animation: none;
   }
-  [data-role='overseer.dotAgent'] {
+  .sf-main [data-role='overseer.dotAgent'] {
     box-shadow: 0 0 0 3px rgb(from var(--ok) r g b / 35%);
   }
-  [data-role='overseer.dotTabAgent'] {
+  .sf-main [data-role='overseer.dotTabAgent'] {
     filter: drop-shadow(0 0 1.5px rgb(from var(--ok) r g b / 70%));
   }
-  [data-role='overseer.dotCreating'] {
+  .sf-main [data-role='overseer.dotCreating'] {
     box-shadow: 0 0 0 3px rgb(from var(--warn) r g b / 35%);
   }
-  [data-role='overseer.dotDeleting'] {
+  .sf-main [data-role='overseer.dotDeleting'] {
     box-shadow: 0 0 0 3px rgb(from var(--bad) r g b / 35%);
   }
 }
 /* Ice Box worktrees show 🧊 in the dot's place. */
-[data-role='overseer.iceMark'] {
+.sf-main [data-role='overseer.iceMark'] {
   font-size: 11px;
   line-height: 12px;
   text-align: center;
@@ -331,12 +338,12 @@
    border-radius circle this small comes out up to 2 device pixels taller than
    wide, because Tern snaps the box's edges to whole pixels differently on each
    axis; a gradient circle is drawn to its own radius, round wherever it lands. */
-[data-role='overseer.dotTab'],
-[data-role='overseer.dotTabAgent'],
-[data-role='overseer.dotTabWaiting'],
-[data-role='overseer.dotTabDone'],
-[data-role='overseer.dotTabBusy'],
-[data-role='overseer.dotTabFailed'] {
+.sf-main [data-role='overseer.dotTab'],
+.sf-main [data-role='overseer.dotTabAgent'],
+.sf-main [data-role='overseer.dotTabWaiting'],
+.sf-main [data-role='overseer.dotTabDone'],
+.sf-main [data-role='overseer.dotTabBusy'],
+.sf-main [data-role='overseer.dotTabFailed'] {
   --tab-dot: var(--t4);
   flex: none;
   width: 8px;
@@ -344,51 +351,51 @@
   min-width: 8px;
   background: radial-gradient(circle 3.25px at 50% 50%, var(--tab-dot) calc(100% - 0.6px), transparent 100%);
 }
-[data-role='overseer.dotTabAgent'] {
+.sf-main [data-role='overseer.dotTabAgent'] {
   --tab-dot: var(--ok);
 }
-[data-role='overseer.dotTabWaiting'] {
+.sf-main [data-role='overseer.dotTabWaiting'] {
   --tab-dot: var(--warn);
 }
-[data-role='overseer.dotTabDone'] {
+.sf-main [data-role='overseer.dotTabDone'] {
   --tab-dot: var(--ok);
 }
 /* A terminal with a program running (not an agent). */
-[data-role='overseer.dotTabBusy'] {
+.sf-main [data-role='overseer.dotTabBusy'] {
   --tab-dot: var(--warn);
 }
-[data-role='overseer.dotTabFailed'] {
+.sf-main [data-role='overseer.dotTabFailed'] {
   --tab-dot: var(--bad);
 }
 /* Uncommitted changes: a quiet mark hugging the name; hover the row for details. */
-[data-role='overseer.dirtyMark'] {
+.sf-main [data-role='overseer.dirtyMark'] {
   flex-shrink: 0;
   margin-left: -4px;
   color: var(--warn);
   font-weight: 700;
 }
-[data-role='overseer.openHint'] {
+.sf-main [data-role='overseer.openHint'] {
   color: var(--accent);
   font-size: 11px;
   opacity: 0;
   flex-shrink: 0;
   white-space: nowrap;
 }
-[data-role='overseer.worktree']:hover [data-role='overseer.openHint'] {
+.sf-main [data-role='overseer.worktree']:hover [data-role='overseer.openHint'] {
   opacity: 1;
 }
 /* Linear ticket and GitHub pull request links, together at the row's right end.
    Icons and colours live in icons.css (generated); both draw at the same 16px. */
-[data-role='overseer.links'] {
+.sf-main [data-role='overseer.links'] {
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
 }
-[data-role='overseer.linear'],
-[data-role='overseer.prDraft'],
-[data-role='overseer.prOpen'],
-[data-role='overseer.prMerged'],
-[data-role='overseer.prClosed'] {
+.sf-main [data-role='overseer.linear'],
+.sf-main [data-role='overseer.prDraft'],
+.sf-main [data-role='overseer.prOpen'],
+.sf-main [data-role='overseer.prMerged'],
+.sf-main [data-role='overseer.prClosed'] {
   width: 16px;
   height: 16px;
   min-width: 16px;
@@ -398,16 +405,16 @@
 }
 /* The optional PR number label takes its icon's GitHub Primer colour through
    `--tc`, the colour Tern's badges draw their text, fill and outline from. */
-.sf-badge[data-role='overseer.prLabelDraft'] { --tc: light-dark(#59636e, #9198a1); }
-.sf-badge[data-role='overseer.prLabelOpen'] { --tc: light-dark(#1a7f37, #3fb950); }
-.sf-badge[data-role='overseer.prLabelMerged'] { --tc: light-dark(#8250df, #ab7df8); }
-.sf-badge[data-role='overseer.prLabelClosed'] { --tc: light-dark(#d1242f, #f85149); }
+.sf-main .sf-badge[data-role='overseer.prLabelDraft'] { --tc: light-dark(#59636e, #9198a1); }
+.sf-main .sf-badge[data-role='overseer.prLabelOpen'] { --tc: light-dark(#1a7f37, #3fb950); }
+.sf-main .sf-badge[data-role='overseer.prLabelMerged'] { --tc: light-dark(#8250df, #ab7df8); }
+.sf-main .sf-badge[data-role='overseer.prLabelClosed'] { --tc: light-dark(#d1242f, #f85149); }
 /* Where a project's rows will appear while its worktrees load. */
-[data-role='overseer.loading'] {
+.sf-main [data-role='overseer.loading'] {
   padding: 8px 10px;
 }
 /* A forced deletion's file list reads like `git status --short`. */
-[data-role='overseer.changes'] {
+.sf-main [data-role='overseer.changes'] {
   padding: 8px 10px;
   border-radius: var(--r-ctl);
   background: var(--l1);
@@ -415,25 +422,25 @@
   font-size: 12px;
 }
 /* The sub-worktrees a parent's deletion would take with it. */
-[data-role='overseer.family'] {
+.sf-main [data-role='overseer.family'] {
   padding: 8px 10px;
   border-radius: var(--r-ctl);
   background: var(--l1);
 }
 /* Confirm cards: the question reads as the card's title, not a label. */
-[data-role='overseer.confirmation'] > .sf-card-head {
+.sf-main [data-role='overseer.confirmation'] > .sf-card-head {
   min-height: 36px;
 }
-[data-role='overseer.confirmation'] > .sf-card-head .sf-head {
+.sf-main [data-role='overseer.confirmation'] > .sf-card-head .sf-head {
   font-size: 15px;
   font-weight: 600;
   line-height: 20px;
 }
 /* "Repository: `name`": the name as an inline code chip. */
-[data-role='overseer.subjectRow'] {
+.sf-main [data-role='overseer.subjectRow'] {
   align-items: center;
 }
-[data-role='overseer.subject'] {
+.sf-main [data-role='overseer.subject'] {
   min-width: 0;
   padding: 1px 6px;
   border-radius: 5px;
@@ -444,18 +451,18 @@
   font-size: 12px;
 }
 /* What a choice does, as a short list rather than a paragraph. */
-[data-role='overseer.points'] {
+.sf-main [data-role='overseer.points'] {
   gap: 4px;
   padding-left: 2px;
 }
-[data-role='overseer.point'] {
+.sf-main [data-role='overseer.point'] {
   position: relative;
   padding-left: 14px;
   color: var(--t2);
   font-size: 12.5px;
   line-height: 17px;
 }
-[data-role='overseer.point']::before {
+.sf-main [data-role='overseer.point']::before {
   content: '';
   position: absolute;
   left: 2px;
@@ -466,13 +473,15 @@
   background: var(--accent);
 }
 /* After a list of points, the detail is a footnote. */
-[data-role='overseer.footnote'] {
+.sf-main [data-role='overseer.footnote'] {
   font-size: 12px;
 }
 
 /* The New worktree page (host.luau): a narrow column in the middle of its tab,
-   under Settings' title style. */
-[data-role='overseer.newWorktree'] {
+   under Settings' title style. Tern 0.9.55 puts a block view's root role on
+   the region itself; the descendant form covers a root drawn inside it. */
+.sf-main[data-role='overseer.newWorktree'],
+.sf-main [data-role='overseer.newWorktree'] {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
@@ -481,40 +490,42 @@
 
 /* The operation log's glimpse: people's text in the UI face, like the panel,
    and the table across the whole glimpse. */
-[data-role='overseer.operationLog'] {
+.sf-main[data-role='overseer.operationLog'],
+.sf-main [data-role='overseer.operationLog'] {
   width: 100%;
   font: 400 13px/18px var(--sans);
 }
 
 /* Overseer settings (settings.luau): one readable column in the middle of its tab. */
-[data-role='overseer.settingsPage'] {
+.sf-main[data-role='overseer.settingsPage'],
+.sf-main [data-role='overseer.settingsPage'] {
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
   padding: 28px 24px 48px;
 }
-[data-role='overseer.settingsTitle'] {
+.sf-main [data-role='overseer.settingsTitle'] {
   font: 600 20px/28px var(--sans);
 }
 /* Section headings mark where one group of settings ends and the next begins. */
-[data-role='overseer.settingsSection'] {
+.sf-main [data-role='overseer.settingsSection'] {
   margin-top: 20px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--l2);
 }
-[data-role='overseer.settingsHeading'] {
+.sf-main [data-role='overseer.settingsHeading'] {
   font: 600 18px/26px var(--sans);
 }
 /* Each project's card: its name, then its path beside it as a small code
    block, which wraps under the name when the path is long. */
-[data-role='overseer.settingsHead'] {
+.sf-main [data-role='overseer.settingsHead'] {
   align-items: center;
   flex-wrap: wrap;
 }
-[data-role='overseer.settingsProject'] {
+.sf-main [data-role='overseer.settingsProject'] {
   font: 600 16px/22px var(--sans);
 }
-[data-role='overseer.settingsPath'] {
+.sf-main [data-role='overseer.settingsPath'] {
   min-width: 0;
   max-width: 100%;
   padding: 1px 6px;
@@ -526,13 +537,13 @@
 }
 /* Settings › Changelog: each release is its version, date and an Installed
    badge on the running one, then its notes, with a rule between releases. */
-[data-role='overseer.release'] {
+.sf-main [data-role='overseer.release'] {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--l2);
 }
-[data-role='overseer.releaseHead'] {
+.sf-main [data-role='overseer.releaseHead'] {
   align-items: center;
 }
-[data-role='overseer.releaseVersion'] {
+.sf-main [data-role='overseer.releaseVersion'] {
   font: 600 16px/22px var(--sans);
 }

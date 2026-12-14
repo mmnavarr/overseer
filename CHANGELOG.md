@@ -2,6 +2,12 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.12.1 (2026-12-14)
+
+### Fixed
+
+- On Tern 0.9.55 the Projects panel lost its spacing: the status dot, name and ✱ ran together, rows no longer stretched to the panel's edge (badges and PR icons sat beside the name instead of at the right), and the New worktree page filled the whole tab instead of a centered column. Tern now lets its own base styles win over a plugin's equally specific ones; Overseer's styles are now more specific, so they apply on Tern 0.9.55 and on earlier versions alike
+
 ## 2.12.0 (2026-12-11)
 
 ### Added

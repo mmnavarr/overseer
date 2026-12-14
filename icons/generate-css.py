@@ -16,6 +16,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
+# Every selector starts with the view region so it outranks Tern's scoped base
+# sheet (see the note at the top of styles.css).
+REGION = ".sf-main "
 # (selector, icon, light colour, dark colour).
 ICONS = [
     # Pull request states, in GitHub Primer colours.
@@ -58,7 +61,7 @@ def main() -> None:
     for selector, name, light, dark in ICONS:
         svg = (HERE / name).read_text().strip()
         rules.append(
-            f"{selector} {{\n"
+            f"{REGION}{selector} {{\n"
             f"  /* icons/{name} */\n"
             f"  background-image: light-dark({data_uri(svg, light)}, {data_uri(svg, dark)});\n"
             "}"
@@ -67,7 +70,7 @@ def main() -> None:
         svg = (HERE / name).read_text().strip()
         for state, (one, two) in (("", (light, dark)), (":hover", (hover_light, hover_dark))):
             rules.append(
-                f"{selector}{state}::before {{\n"
+                f"{REGION}{selector}{state}::before {{\n"
                 f"  /* icons/{name} */\n"
                 f"  background-image: light-dark({stroked_uri(svg, one)}, {stroked_uri(svg, two)});\n"
                 "}"
