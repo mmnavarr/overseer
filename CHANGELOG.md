@@ -2,6 +2,12 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.12.2 (2026-12-14)
+
+### Fixed
+
+- **Update** failed with a parse error when your login shell is Nushell or fish: its command used POSIX shell syntax. It now runs through `/bin/sh` whatever your shell is
+
 ## 2.12.1 (2026-12-14)
 
 ### Fixed

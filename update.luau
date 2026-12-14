@@ -70,9 +70,12 @@ function M.available()
 end
 
 -- The shell command that updates this copy, and the directory it runs in.
+-- The terminal tab hands it to your login shell, which may be fish or
+-- Nushell, so POSIX syntax (`${TERN_EXE:-tern}`) runs inside /bin/sh. The
+-- single-quoted payload has no apostrophes, so every shell passes it as is.
 function M.command()
 	if M.how == "install" then
-		return '"${TERN_EXE:-tern}" plugin install ' .. M.SOURCE .. " --force", nil
+		return "/bin/sh -c '\"${TERN_EXE:-tern}\" plugin install " .. M.SOURCE .. " --force'", nil
 	elseif M.how == "pull" then
 		return "git pull --ff-only", tern.plugin.dir
 	end
