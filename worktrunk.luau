@@ -256,7 +256,8 @@ local function divergence(value)
 end
 
 local function sha_of(value)
-	return if type(value) == "table" and type(value.sha) == "string" then value.sha else nil
+	if type(value) ~= "table" or type(value.sha) ~= "string" then return nil end
+	return if string.match(value.sha, "^0+$") then nil else value.sha
 end
 
 -- `fallow audit` registers a detached worktree in the temp directory while it checks
@@ -303,34 +304,39 @@ local function parse_worktrees(text, project)
 			if not detached and (row.branch == nil or row.branch == "") then
 				error("Worktrunk omitted the branch for " .. path, 0)
 			end
-			if type(changes) ~= "table" then
-				error("Worktrunk could not determine working-tree status for " .. path .. ". Refresh to try again.", 0)
-			end
-			local conflicts = row.operation_state == "conflicts"
-			local dirty = conflicts
-			for _, flag in ipairs({ "staged", "modified", "untracked", "renamed", "deleted" }) do
-				if type(changes[flag]) ~= "boolean" then
-					error("Worktrunk returned incomplete working-tree status for " .. path, 0)
-				end
-				dirty = dirty or changes[flag]
-			end
-			if changes.conflicted ~= nil and type(changes.conflicted) ~= "boolean" then
-				error("Worktrunk returned an invalid conflict flag for " .. path, 0)
-			end
-			conflicts = conflicts or changes.conflicted == true
-			dirty = dirty or conflicts
-			local diff = type(changes.diff) == "table" and changes.diff or {}
 			-- Worktrunk 0.81 moved the commit to `head`, and the ahead/behind counts to
 			-- `default_branch` and `upstream`; earlier versions use `commit`, `main` and `remote`.
 			local commit = sha_of(row.head) or sha_of(row.commit)
-			table.insert(trees, {
-				path = path, branch = if detached then nil else row.branch, is_main = main or path == project.path,
-				dirty = dirty, conflicts = conflicts, head = commit,
-				changes = {
+			local conflicts = row.operation_state == "conflicts"
+			local dirty = conflicts
+			local parsed_changes = nil
+			if type(changes) == "table" then
+				for _, flag in ipairs({ "staged", "modified", "untracked", "renamed", "deleted" }) do
+					if type(changes[flag]) ~= "boolean" then
+						error("Worktrunk returned incomplete working-tree status for " .. path, 0)
+					end
+					dirty = dirty or changes[flag]
+				end
+				if changes.conflicted ~= nil and type(changes.conflicted) ~= "boolean" then
+					error("Worktrunk returned an invalid conflict flag for " .. path, 0)
+				end
+				conflicts = conflicts or changes.conflicted == true
+				dirty = dirty or conflicts
+				local diff = type(changes.diff) == "table" and changes.diff or {}
+				parsed_changes = {
 					staged = changes.staged, modified = changes.modified, untracked = changes.untracked,
 					renamed = changes.renamed, deleted = changes.deleted,
 					added_lines = count(diff.added), deleted_lines = count(diff.deleted),
-				},
+				}
+			elseif commit ~= nil or changes ~= nil then
+				-- An unborn repository (no commits yet) has no head commit and null changes.
+				-- Any other worktree with missing status is a transient Worktrunk failure.
+				error("Worktrunk could not determine working-tree status for " .. path .. ". Refresh to try again.", 0)
+			end
+			table.insert(trees, {
+				path = path, branch = if detached then nil else row.branch, is_main = main or path == project.path,
+				dirty = dirty, conflicts = conflicts, head = commit,
+				changes = parsed_changes,
 				-- Commits ahead/behind the default branch and the upstream.
 				base = divergence(row.default_branch) or divergence(row.main),
 				remote = divergence(row.upstream) or divergence(row.remote),
@@ -589,6 +595,8 @@ function M.validate(project, branch, done)
 		branch_refs(project, function(refs, refs_err, refs_cx)
 			if not refs then
 				done(nil, refs_err, refs_cx)
+			elseif next(refs.locals) == nil then
+				done(nil, "This repository has no commits yet. Make an initial commit before creating a worktree.", refs_cx)
 			elseif not refs.locals[project.base] then
 				done(nil, "Local base branch '" .. project.base .. "' is unavailable. Restore it or re-add the project.", refs_cx)
 			elseif refs.locals[branch] then

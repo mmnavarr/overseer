@@ -2,6 +2,12 @@
 
 What changed in each Overseer release, newest first. Settings › Help & Diagnostics › Changelog shows the same.
 
+## 2.12.3 (2026-12-26)
+
+### Fixed
+
+- Repositories with no commits yet (freshly created with `git init`) now list cleanly in the Projects panel instead of failing with `Worktrunk could not determine working-tree status` (`wt list` returns `head: null` and `changes: null` for an unborn branch). Their tooltip shows **No commits yet**, and creating a new worktree explains that an initial commit is needed first
+
 ## 2.12.2 (2026-12-14)
 
 ### Fixed

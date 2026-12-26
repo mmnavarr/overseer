@@ -218,6 +218,8 @@ local function details(worktree, branch)
 		end
 		if #kinds > 0 then table.insert(parts, table.concat(kinds, ", ")) end
 		if #parts > 0 then table.insert(lines, "Uncommitted: " .. table.concat(parts, " · ")) end
+	elseif not worktree.head and not changes then
+		table.insert(lines, "No commits yet")
 	elseif not worktree.dirty then
 		table.insert(lines, "No uncommitted changes")
 	end
